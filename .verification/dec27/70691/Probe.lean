@@ -1,0 +1,36 @@
+import TauCeti.Geometry.Manifold.Instances.Sphere.PauliLine.HopfForm
+import TauCeti.Analysis.Normed.Module.Normalize
+import TauCeti.Geometry.Manifold.VectorBundle.IdempotentRange
+
+-- API/placement smoke tests: check actual exported signatures.
+#check @TauCeti.rangeInclusion
+#check @TauCeti.rangeRetraction
+#check @TauCeti.rangeRetraction_coe
+#check @TauCeti.rangeRetraction_rangeInclusion
+#check @TauCeti.contMDiff_rangeInclusion
+#check @TauCeti.contMDiff_rangeRetraction
+#check @TauCeti.mdifferentiableAt_coe_range
+#check @TauCeti.rangeConnection
+#check @TauCeti.contMDiffCovariantDerivative_rangeConnection
+#check @TauCeti.isMetricCompatible_rangeConnection
+#check @NormedSpace.inv_norm_smul_eq_normalize_smul
+#check @CovariantDerivative.IsHermitianLine.apply_eq_phaseForm_smul
+#check @TauCeti.pauliTransition_apply
+#check @TauCeti.pauliConnection_pauliSection
+#check @TauCeti.pauliPhaseForm_pauliSection_zero
+#check @TauCeti.pauliPhaseForm_pauliSection_one
+#check @TauCeti.pauliPhaseForm_pauliSection_one_sub_zero
+
+#print axioms TauCeti.curvatureTensor_pauliConnection
+#print axioms TauCeti.isHermitianLine_pauliConnection
+#print axioms TauCeti.integralTopForm_pauliCurvatureForm
+#print axioms TauCeti.inv_two_pi_mul_integralTopForm_pauliCurvatureForm
+#print axioms TauCeti.inv_two_pi_mul_integralTopForm_pauliCurvatureForm_one_add_neg_one
+#print axioms TauCeti.mpullback_hopfMap_pauliCurvatureForm_one
+#print axioms TauCeti.I_mul_trace_pauli_commutator_hopfMap
+#print axioms TauCeti.coe_pauliSection_hopfMap_hopfSection
+#print axioms TauCeti.pauliTransition_hopfMap_hopfSection
+#print axioms TauCeti.pauliPhaseForm_eq_mpullback_sphereContactForm
+#print axioms TauCeti.rangeConnection
+#print axioms TauCeti.contMDiffCovariantDerivative_rangeConnection
+#print axioms TauCeti.isMetricCompatible_rangeConnection
