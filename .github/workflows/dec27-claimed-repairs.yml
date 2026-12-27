@@ -87,8 +87,8 @@ jobs:
           cd "$RUNNER_TEMP/tc"
           test -z "$(git status --porcelain)"
           if [[ "$PR" == 70691 ]]; then
-            git apply --check "$d/repair-70691-round6.patch"
-            git apply "$d/repair-70691-round6.patch"
+            git apply --check "$d/repair-70691-round7.patch"
+            git apply "$d/repair-70691-round7.patch"
             cp "$d/modules-files.txt" "$RUNNER_TEMP/modules-files.txt"
           else
             mkdir -p "$RUNNER_TEMP/overlay"
