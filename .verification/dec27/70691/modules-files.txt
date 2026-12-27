@@ -1,0 +1,11 @@
+TauCeti/Analysis/Matrix/Pauli.lean
+TauCeti/Analysis/Normed/Module/Normalize.lean
+TauCeti/Geometry/Manifold/ContMDiff/MFDeriv.lean
+TauCeti/Geometry/Manifold/Instances/Sphere/PauliLine/Basic.lean
+TauCeti/Geometry/Manifold/Instances/Sphere/PauliLine/Curvature.lean
+TauCeti/Geometry/Manifold/Instances/Sphere/PauliLine/HopfForm.lean
+TauCeti/Geometry/Manifold/Instances/Sphere/PauliLine/Section.lean
+TauCeti/Geometry/Manifold/VectorBundle/CovariantDerivative/Curvature/HermitianLine.lean
+TauCeti/Geometry/Manifold/VectorBundle/CovariantDerivative/IdempotentRange.lean
+TauCeti/Geometry/Manifold/VectorBundle/CovariantDerivative/Trivial.lean
+TauCeti/Geometry/Manifold/VectorBundle/IdempotentRange.lean
