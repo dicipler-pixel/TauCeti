@@ -1,0 +1,5 @@
+#print axioms TauCeti.ComplexProjectiveSpace.hopfConnectionForm_def
+#print axioms TauCeti.ComplexProjectiveSpace.hopfConnectionForm_apply
+#print axioms TauCeti.ComplexProjectiveSpace.hopfConnectionForm_apply_eq_zero_iff
+#print axioms TauCeti.ComplexProjectiveSpace.mfderiv_hopfTotalSpaceDiffeomorph_rightFundamentalVectorField
+#print axioms TauCeti.ComplexProjectiveSpace.isConnectionForm_hopfConnectionForm
