@@ -1,0 +1,5 @@
+#print axioms SimpleGraph.connectionEnergyKer
+#print axioms SimpleGraph.oppositeEnergyKer
+#print axioms SimpleGraph.Coloring.connectionEnergyKerEquiv
+#print axioms SimpleGraph.Coloring.coe_connectionEnergyKerEquiv_apply
+#print axioms SimpleGraph.Coloring.coe_connectionEnergyKerEquiv_symm_apply
