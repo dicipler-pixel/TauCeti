@@ -1,0 +1,1149 @@
+diff --git a/TauCeti/Analysis/Matrix/Pauli.lean b/TauCeti/Analysis/Matrix/Pauli.lean
+index bb612d942..1ccd0131b 100644
+--- a/TauCeti/Analysis/Matrix/Pauli.lean
++++ b/TauCeti/Analysis/Matrix/Pauli.lean
+@@ -7,6 +7,7 @@ module
+ 
+ public import Mathlib.Analysis.CStarAlgebra.Matrix
+ public import TauCeti.LinearAlgebra.Matrix.Pauli
++import TauCeti.Analysis.Matrix.EuclideanLin
+ 
+ /-!
+ # The Pauli operators on `ℂ²`
+@@ -50,9 +51,7 @@ theorem pauliCLM_apply (y : ℝ³) (w : ℂ²) :
+ /-- The entries of `(y ⬝ σ) e_k` are the `k`th column of the Pauli matrix of `y`. -/
+ theorem pauliCLM_single_apply (y : ℝ³) (k i : Fin 2) :
+     pauliCLM y (EuclideanSpace.single k 1) i = pauli (ofLp y) i k := by
+-  rw [pauliCLM_apply]
+-  fin_cases k <;> fin_cases i <;>
+-    simp [pauli_apply]
++  rw [pauliCLM_apply, Matrix.toEuclideanCLM_apply_single]
+ 
+ /-- The product formula `(y ⬝ σ)(z ⬝ σ) = y ⬝ z + i (y × z) ⬝ σ`. -/
+ theorem pauliCLM_apply_apply (y z : ℝ³) (w : ℂ²) :
+@@ -60,9 +59,7 @@ theorem pauliCLM_apply_apply (y z : ℝ³) (w : ℂ²) :
+       (ofLp y ⬝ᵥ ofLp z) • w + I • pauliCLM (toLp 2 (ofLp y ⨯₃ ofLp z)) w := by
+   have h : pauliCLM y (pauliCLM z w) = Matrix.toEuclideanCLM (n := Fin 2) (𝕜 := ℂ)
+       (pauli (ofLp y) * pauli (ofLp z)) w := by
+-    rw [map_mul]
+-    -- Multiplication of endomorphisms acts by composition on the vector.
+-    rfl
++    rw [map_mul, mul_apply_eq_comp, pauliCLM_apply, pauliCLM_apply]
+   have h₁ (r : ℝ) : Matrix.toEuclideanCLM (n := Fin 2) (𝕜 := ℂ) ((r : ℂ) • 1) w = r • w := by
+     rw [map_smul, map_one]
+     exact Complex.coe_smul r w
+@@ -71,10 +68,7 @@ theorem pauliCLM_apply_apply (y z : ℝ³) (w : ℂ²) :
+ 
+ /-- The operators `y ⬝ σ` are self-adjoint. -/
+ theorem inner_pauliCLM (y : ℝ³) (v w : ℂ²) : ⟪pauliCLM y v, w⟫_ℂ = ⟪v, pauliCLM y w⟫_ℂ := by
+-  have h : star (Matrix.toEuclideanCLM (n := Fin 2) (𝕜 := ℂ) (pauli (ofLp y))) =
+-      Matrix.toEuclideanCLM (n := Fin 2) (𝕜 := ℂ) (pauli (ofLp y)) := by
+-    rw [← map_star, Matrix.star_eq_conjTranspose, (isHermitian_pauli _).eq]
+-  rw [pauliCLM_apply, pauliCLM_apply]
+-  conv_lhs => rw [← h, ContinuousLinearMap.star_eq_adjoint, ContinuousLinearMap.adjoint_inner_left]
++  rw [pauliCLM_apply, pauliCLM_apply, ← ContinuousLinearMap.adjoint_inner_left,
++    Matrix.adjoint_toEuclideanCLM, (isHermitian_pauli _).eq]
+ 
+ end TauCeti
+diff --git a/TauCeti/Analysis/Normed/Module/Normalize.lean b/TauCeti/Analysis/Normed/Module/Normalize.lean
+index d5e8c607f..05f85e2ae 100644
+--- a/TauCeti/Analysis/Normed/Module/Normalize.lean
++++ b/TauCeti/Analysis/Normed/Module/Normalize.lean
+@@ -6,6 +6,7 @@ Authors: The Tau Ceti contributors
+ module
+ 
+ public import Mathlib.Analysis.Normed.Module.Normalize
++public import Mathlib.Analysis.Complex.Basic
+ 
+ /-!
+ # Radial projection to the unit sphere
+@@ -89,6 +90,20 @@ theorem _root_.NormedSpace.normalize_eq_div_norm {𝕜 : Type*} [NormedField 
+     (x : 𝕜) : normalize x = x / algebraMap ℝ 𝕜 ‖x‖ := by
+   rw [normalize, Algebra.smul_def, map_inv₀, div_eq_inv_mul]
+ 
++/-- If `c q = w p` with `c > 0`, the unit vectors of `q` and `p` differ by the phase of `w`. -/
++theorem _root_.NormedSpace.inv_norm_smul_eq_normalize_smul
++    [NormedSpace ℂ E] [IsScalarTower ℝ ℂ E] [SMulCommClass ℝ ℂ E] {p q : E} {c : ℝ} {w : ℂ} (hc : 0 < c)
++    (h : c • q = w • p) : ‖q‖⁻¹ • q = NormedSpace.normalize w • ‖p‖⁻¹ • p := by
++  have hn : c * ‖q‖ = ‖w‖ * ‖p‖ := by
++    have h' := congrArg norm h
++    rwa [norm_smul, norm_smul, Real.norm_of_nonneg hc.le] at h'
++  have hq : q = c⁻¹ • w • p := by rw [← h, smul_smul, inv_mul_cancel₀ hc.ne', one_smul]
++  have hq' : ‖q‖⁻¹ * c⁻¹ = ‖w‖⁻¹ * ‖p‖⁻¹ := by rw [← mul_inv, ← mul_inv, mul_comm ‖q‖, hn]
++  calc ‖q‖⁻¹ • q = ‖q‖⁻¹ • c⁻¹ • w • p := congrArg (‖q‖⁻¹ • ·) hq
++    _ = (‖w‖⁻¹ * ‖p‖⁻¹) • w • p := by rw [smul_smul, hq']
++    _ = NormedSpace.normalize w • ‖p‖⁻¹ • p := by
++      rw [NormedSpace.normalize, smul_assoc, smul_comm w ‖p‖⁻¹, smul_smul]
++
+ open Classical in
+ /-- Normalization has norm zero at zero and norm one at every nonzero vector. -/
+ @[simp]
+diff --git a/TauCeti/Geometry/Manifold/ContMDiff/MFDeriv.lean b/TauCeti/Geometry/Manifold/ContMDiff/MFDeriv.lean
+index de1bfeb58..11ff034b1 100644
+--- a/TauCeti/Geometry/Manifold/ContMDiff/MFDeriv.lean
++++ b/TauCeti/Geometry/Manifold/ContMDiff/MFDeriv.lean
+@@ -351,16 +351,17 @@ section VectorValued
+ 
+ open Bundle
+ 
+-variable {E H M : Type*} [NormedAddCommGroup E] [NormedSpace ℝ E] [TopologicalSpace H]
+-  {I : ModelWithCorners ℝ E H} [TopologicalSpace M] [ChartedSpace H M]
+-  {F : Type*} [NormedAddCommGroup F] [NormedSpace ℝ F]
++variable {𝕜 : Type*} [NontriviallyNormedField 𝕜]
++  {E H M : Type*} [NormedAddCommGroup E] [NormedSpace 𝕜 E] [TopologicalSpace H]
++  {I : ModelWithCorners 𝕜 E H} [TopologicalSpace M] [ChartedSpace H M]
++  {F : Type*} [NormedAddCommGroup F] [NormedSpace 𝕜 F]
+ 
+ /-- The differential of a function that is `C^(n+1)` at a point is a `C^n` section of the
+ bundle of linear maps at that point. -/
+ theorem ContMDiffAt.contMDiffAt_totalSpaceMk_mvfderiv [IsManifold I 1 M]
+-    {n : WithTop ℕ∞} {f : M → F} {x : M} (hf : ContMDiffAt I 𝓘(ℝ, F) (n + 1) f x) :
+-    ContMDiffAt I (I.prod 𝓘(ℝ, E →L[ℝ] F)) n (fun y ↦ TotalSpace.mk' (E →L[ℝ] F)
+-      (E := fun y : M ↦ TangentSpace I y →L[ℝ] F) y (mvfderiv I f y)) x := by
++    {n : WithTop ℕ∞} {f : M → F} {x : M} (hf : ContMDiffAt I 𝓘(𝕜, F) (n + 1) f x) :
++    ContMDiffAt I (I.prod 𝓘(𝕜, E →L[𝕜] F)) n (fun y ↦ TotalSpace.mk' (E →L[𝕜] F)
++      (E := fun y : M ↦ TangentSpace I y →L[𝕜] F) y (mvfderiv I f y)) x := by
+   rw [contMDiffAt_hom_bundle]
+   refine ⟨contMDiffAt_id, (hf.mfderiv_const le_rfl).congr_of_eventuallyEq
+     (Filter.Eventually.of_forall fun y ↦ ?_)⟩
+@@ -374,12 +375,12 @@ theorem ContMDiffAt.contMDiffAt_totalSpaceMk_mvfderiv [IsManifold I 1 M]
+     (NormedSpace.fromTangentSpace_apply _ _)
+ 
+ /-- **The differential of a `C^(n+1)` function is a `C^n` covector field**: `x ↦ df_x` is a `C^n`
+-section of the bundle of linear maps `TangentSpace I x →L[ℝ] F`, which is the cotangent bundle
+-when `F = ℝ`. -/
++section of the bundle of linear maps `TangentSpace I x →L[𝕜] F`, which is the cotangent bundle
++when `F = 𝕜`. -/
+ theorem ContMDiff.contMDiff_totalSpaceMk_mvfderiv [IsManifold I 1 M] {n : WithTop ℕ∞}
+-    {f : M → F} (hf : ContMDiff I 𝓘(ℝ, F) (n + 1) f) :
+-    ContMDiff I (I.prod 𝓘(ℝ, E →L[ℝ] F)) n (fun x ↦ TotalSpace.mk' (E →L[ℝ] F)
+-      (E := fun x : M ↦ TangentSpace I x →L[ℝ] F) x (mvfderiv I f x)) :=
++    {f : M → F} (hf : ContMDiff I 𝓘(𝕜, F) (n + 1) f) :
++    ContMDiff I (I.prod 𝓘(𝕜, E →L[𝕜] F)) n (fun x ↦ TotalSpace.mk' (E →L[𝕜] F)
++      (E := fun x : M ↦ TangentSpace I x →L[𝕜] F) x (mvfderiv I f x)) :=
+   fun x ↦ (hf x).contMDiffAt_totalSpaceMk_mvfderiv
+ 
+ end VectorValued
+diff --git a/TauCeti/Geometry/Manifold/Instances/Sphere/PauliLine/Basic.lean b/TauCeti/Geometry/Manifold/Instances/Sphere/PauliLine/Basic.lean
+index c90a2fbec..f6146e33f 100644
+--- a/TauCeti/Geometry/Manifold/Instances/Sphere/PauliLine/Basic.lean
++++ b/TauCeti/Geometry/Manifold/Instances/Sphere/PauliLine/Basic.lean
+@@ -203,8 +203,8 @@ theorem pauliProjection_coe {ε : ℤˣ} {x : S²} (a : PauliLine ε x) :
+ /-- Retraction onto the eigenline fixes each of its vectors. -/
+ @[simp]
+ theorem pauliRetraction_coe {ε : ℤˣ} {x : S²} (a : PauliLine ε x) :
+-    rangeRetraction (pauliProjection ε) x (a : ℂ²) = a :=
+-  rangeRetraction_coe (isIdempotentElem_pauliProjection ε) x a
++    rangeRetraction ℝ (pauliProjection ε) x (a : ℂ²) = a :=
++  rangeRetraction_coe ℝ (isIdempotentElem_pauliProjection ε x) a
+ 
+ /-- A unit vector `z` with `h(z) = ε x` is a frame of `L_ε` at `x`. -/
+ def pauliLineEquiv {ε : ℤˣ} {x : S²} {z : S³} (hz : hopfMap z = ε • x) :
+@@ -297,13 +297,13 @@ theorem mdifferentiableAt_coe_pauliLine {ε : ℤˣ} {s : Π x, PauliLine ε x}
+       (fun y ↦ TotalSpace.mk' ℂ (E := PauliLine ε) y (s y)) x) :
+     MDifferentiableAt (𝓡 2) 𝓘(ℝ, ℂ²) (fun y ↦ (s y : ℂ²)) x :=
+   mdifferentiableAt_coe_range (contMDiff_pauliProjection ε) (isIdempotentElem_pauliProjection ε)
+-    (nonempty_pauliLineEquiv ε) (s := s) hs
++    (nonempty_pauliLineEquiv ε) (by simp) (s := s) hs
+ 
+ /-- The inclusion of `L_ε` in `S² × ℂ²` is smooth. -/
+ theorem contMDiff_pauliInclusion (ε : ℤˣ) :
+     ContMDiff (𝓡 2) ((𝓡 2).prod 𝓘(ℝ, ℂ →L[ℝ] ℂ²)) ∞ fun x ↦ TotalSpace.mk' (ℂ →L[ℝ] ℂ²)
+       (E := fun x ↦ PauliLine ε x →L[ℝ] Bundle.Trivial S² ℂ² x) x
+-      (rangeInclusion (pauliProjection ε) x) :=
++      (rangeInclusion ℝ (pauliProjection ε) x) :=
+   contMDiff_rangeInclusion (contMDiff_pauliProjection ε) (isIdempotentElem_pauliProjection ε)
+     (nonempty_pauliLineEquiv ε)
+ 
+@@ -311,23 +311,23 @@ theorem contMDiff_pauliInclusion (ε : ℤˣ) :
+ theorem contMDiff_pauliRetraction (ε : ℤˣ) :
+     ContMDiff (𝓡 2) ((𝓡 2).prod 𝓘(ℝ, ℂ² →L[ℝ] ℂ)) ∞ fun x ↦ TotalSpace.mk' (ℂ² →L[ℝ] ℂ)
+       (E := fun x ↦ Bundle.Trivial S² ℂ² x →L[ℝ] PauliLine ε x) x
+-      (rangeRetraction (pauliProjection ε) x) :=
++      (rangeRetraction ℝ (pauliProjection ε) x) :=
+   contMDiff_rangeRetraction (contMDiff_pauliProjection ε) (isIdempotentElem_pauliProjection ε)
+     (nonempty_pauliLineEquiv ε)
+ 
+ /-- The **Pauli connection** `P_ε ∘ d` on the eigenline `L_ε`. -/
+ def pauliConnection (ε : ℤˣ) : CovariantDerivative (𝓡 2) ℂ (PauliLine ε) :=
+   rangeConnection (contMDiff_pauliProjection ε) (isIdempotentElem_pauliProjection ε)
+-    (nonempty_pauliLineEquiv ε)
++    (nonempty_pauliLineEquiv ε) (by simp)
+ 
+ /-- The Pauli connection is the one induced on the summand `L_ε` of `S² × ℂ²`. -/
+ theorem pauliConnection_eq_summand (ε : ℤˣ) :
+     pauliConnection ε = (CovariantDerivative.trivial (I := 𝓡 2) (M := S²) ℂ²).summand
+-      (rangeInclusion (pauliProjection ε)) (rangeRetraction (pauliProjection ε))
++      (rangeInclusion ℝ (pauliProjection ε)) (rangeRetraction ℝ (pauliProjection ε))
+       ((contMDiff_pauliInclusion ε).mdifferentiable (by simp))
+-      (rangeRetraction_rangeInclusion (isIdempotentElem_pauliProjection ε)) :=
++      (fun x a ↦ rangeRetraction_rangeInclusion ℝ (isIdempotentElem_pauliProjection ε x) a) :=
+   rangeConnection_eq_summand (contMDiff_pauliProjection ε) (isIdempotentElem_pauliProjection ε)
+-    (nonempty_pauliLineEquiv ε)
++    (nonempty_pauliLineEquiv ε) (by simp)
+ 
+ /-- The Pauli connection differentiates a section as a function to `ℂ²` and projects. -/
+ theorem coe_pauliConnection_apply (ε : ℤˣ) (s : Π x, PauliLine ε x) (x : S²)
+@@ -335,12 +335,12 @@ theorem coe_pauliConnection_apply (ε : ℤˣ) (s : Π x, PauliLine ε x) (x : S
+     (pauliConnection ε s x v : ℂ²) =
+       pauliProjection ε x (mvfderiv (𝓡 2) (fun y ↦ (s y : ℂ²)) x v) :=
+   coe_rangeConnection_apply (contMDiff_pauliProjection ε) (isIdempotentElem_pauliProjection ε)
+-    (nonempty_pauliLineEquiv ε) s x v
++    (nonempty_pauliLineEquiv ε) (by simp) s x v
+ 
+ /-- The Pauli connection is smooth. -/
+ instance (ε : ℤˣ) : CovariantDerivative.ContMDiffCovariantDerivative (I := 𝓡 2) (F := ℂ)
+     (V := PauliLine ε) (pauliConnection ε) ∞ :=
+-  contMDiffCovariantDerivative_rangeConnection (contMDiff_pauliProjection ε)
++  contMDiffCovariantDerivative_rangeConnection (n := ∞) (contMDiff_pauliProjection ε)
+     (isIdempotentElem_pauliProjection ε) (nonempty_pauliLineEquiv ε)
+ 
+ /-- Multiplication by `i` on the eigenline, as a real linear map. -/
+@@ -366,7 +366,7 @@ theorem contMDiff_pauliComplexStructure (ε : ℤˣ) :
+ theorem isMetricCompatible_pauliConnection (ε : ℤˣ) :
+     CovariantDerivative.IsMetricCompatible (I := 𝓡 2) (F := ℂ) (V := PauliLine ε)
+       (pauliConnection ε) :=
+-  isMetricCompatible_rangeConnection (contMDiff_pauliProjection ε)
++  isMetricCompatible_rangeConnection ((contMDiff_pauliProjection ε).of_le (by simp))
+     (isIdempotentElem_pauliProjection ε) (nonempty_pauliLineEquiv ε) fun x v w ↦ by
+       rw [inner_real_eq_re_inner ℂ, inner_real_eq_re_inner ℂ, inner_pauliProjection]
+ 
+diff --git a/TauCeti/Geometry/Manifold/Instances/Sphere/PauliLine/Curvature.lean b/TauCeti/Geometry/Manifold/Instances/Sphere/PauliLine/Curvature.lean
+index 8f15ec3b6..74a112b0e 100644
+--- a/TauCeti/Geometry/Manifold/Instances/Sphere/PauliLine/Curvature.lean
++++ b/TauCeti/Geometry/Manifold/Instances/Sphere/PauliLine/Curvature.lean
+@@ -23,6 +23,7 @@ The connection `P_ε ∘ d` on the Pauli eigenline `L_ε` over `S²` has curvatu
+ * `TauCeti.curvatureTensor_pauliConnection`: the curvature is `(ε / 2) σ(u, v) i`.
+ * `TauCeti.pauliCurvatureForm_eq`: the curvature form is `(ε / 2) σ`.
+ * `TauCeti.integralTopForm_pauliCurvatureForm`: the flux is `2 π ε`.
++* `TauCeti.inv_two_pi_mul_integralTopForm_pauliCurvatureForm`: the flux divided by `2 π` is `ε`.
+ * `TauCeti.I_mul_trace_pauli_commutator`: the trace formula `i tr (P [dP, dP]) = -f`.
+ 
+ ## References
+@@ -48,11 +49,11 @@ namespace TauCeti
+ local notation "dι" => mvfderiv (𝓡 2) ((↑) : S² → ℝ³)
+ 
+ /-- The derivative of the projection `P_ε` along `v` is `(ε / 2) v ⬝ σ`. -/
+-theorem hom_pauliProjection_apply (ε : ℤˣ) (x : S²) (v : TangentSpace (𝓡 2) x) (w : ℂ²) :
++private theorem hom_pauliProjection_apply (ε : ℤˣ) (x : S²) (v : TangentSpace (𝓡 2) x) (w : ℂ²) :
+     (CovariantDerivative.trivial (I := 𝓡 2) (M := S²) ℂ²).hom
+         (CovariantDerivative.trivial (I := 𝓡 2) (M := S²) ℂ²)
+-        (fun y ↦ (rangeInclusion (pauliProjection ε) y).comp
+-          (rangeRetraction (pauliProjection ε) y)) x v w =
++        (fun y ↦ (rangeInclusion ℝ (pauliProjection ε) y).comp
++          (rangeRetraction ℝ (pauliProjection ε) y)) x v w =
+       (((ε : ℤ) : ℝ) / 2) • pauliCLM (dι x v) w := by
+   have hP := (contMDiff_pauliInclusion ε).clm_bundle_comp (contMDiff_pauliRetraction ε)
+   have h := CovariantDerivative.hom_apply (CovariantDerivative.trivial (I := 𝓡 2) (M := S²) ℂ²)
+@@ -60,8 +61,8 @@ theorem hom_pauliProjection_apply (ε : ℤˣ) (x : S²) (v : TangentSpace (𝓡
+     (hP.mdifferentiable (by simp) x) (Bundle.Trivial.mdifferentiableAt_mk_const w) v
+   refine h.trans ?_
+   rw [CovariantDerivative.trivial_apply, CovariantDerivative.trivial_apply, mvfderiv_const]
+-  have hcomp : (fun y : S² ↦ (rangeInclusion (pauliProjection ε) y).comp
+-      (rangeRetraction (pauliProjection ε) y) w) = fun y ↦ pauliProjection ε y w := by
++  have hcomp : (fun y : S² ↦ (rangeInclusion ℝ (pauliProjection ε) y).comp
++      (rangeRetraction ℝ (pauliProjection ε) y) w) = fun y ↦ pauliProjection ε y w := by
+     funext y
+     rw [rangeInclusion_comp_rangeRetraction, ContinuousLinearMap.coe_restrictScalars']
+   rw [hcomp, mvfderiv_pauliProjection_apply]
+@@ -74,10 +75,10 @@ theorem curvatureTensor_pauliConnection (ε : ℤˣ) (x : S²) (u v : TangentSpa
+         (pauliConnection ε) x u v a =
+       (((ε : ℤ) : ℝ) / 2 * SmoothBundleForm.eval₂ sphereAreaForm x u v) •
+         pauliComplexStructure ε x a := by
+-  have hρι := rangeRetraction_rangeInclusion (isIdempotentElem_pauliProjection ε)
++  have hρι (x : S²) (a : PauliLine ε x) := rangeRetraction_rangeInclusion ℝ (isIdempotentElem_pauliProjection ε x) a
+   let D : CovariantDerivative (𝓡 2) ℂ (PauliLine ε) :=
+     (CovariantDerivative.trivial (I := 𝓡 2) (M := S²) ℂ²).summand
+-      (rangeInclusion (pauliProjection ε)) (rangeRetraction (pauliProjection ε))
++      (rangeInclusion ℝ (pauliProjection ε)) (rangeRetraction ℝ (pauliProjection ε))
+       ((contMDiff_pauliInclusion ε).mdifferentiable (by simp)) hρι
+   have hD : pauliConnection ε = D := pauliConnection_eq_summand ε
+   have : CovariantDerivative.ContMDiffCovariantDerivative D ∞ := by
+@@ -135,6 +136,27 @@ theorem integralTopForm_pauliCurvatureForm (ε : ℤˣ) :
+   rw [pauliCurvatureForm_eq, integralTopForm_smul_sphereAreaForm]
+   ring
+ 
++/-- **The normalized flux of the Pauli eigenline `L_ε` is `ε`**, for the outward orientation of
++`S²`. The curvature is `F = i f_ε`, so `∫ i F / (2 π) = -ε`. -/
++theorem inv_two_pi_mul_integralTopForm_pauliCurvatureForm (ε : ℤˣ) :
++    (2 * Real.pi)⁻¹ *
++      integralTopForm (EuclideanSpace.basisFun (Fin 3) ℝ).toBasis.orientation.sphereOrientation
++        (pauliCurvatureForm ε) = ((ε : ℤ) : ℝ) := by
++  rw [integralTopForm_pauliCurvatureForm]
++  exact inv_mul_cancel_left₀ (mul_ne_zero two_ne_zero Real.pi_ne_zero) _
++
++/-- **The normalized fluxes of the two Pauli bands add to zero.** -/
++theorem inv_two_pi_mul_integralTopForm_pauliCurvatureForm_one_add_neg_one :
++    (2 * Real.pi)⁻¹ *
++        integralTopForm (EuclideanSpace.basisFun (Fin 3) ℝ).toBasis.orientation.sphereOrientation
++          (pauliCurvatureForm 1) +
++      (2 * Real.pi)⁻¹ *
++        integralTopForm (EuclideanSpace.basisFun (Fin 3) ℝ).toBasis.orientation.sphereOrientation
++          (pauliCurvatureForm (-1)) = 0 := by
++  rw [inv_two_pi_mul_integralTopForm_pauliCurvatureForm,
++    inv_two_pi_mul_integralTopForm_pauliCurvatureForm]
++  norm_num
++
+ /-- **The curvature forms of the two Pauli bands cancel.** -/
+ theorem pauliCurvatureForm_one_add_neg_one :
+     pauliCurvatureForm 1 + pauliCurvatureForm (-1) = 0 := by
+diff --git a/TauCeti/Geometry/Manifold/Instances/Sphere/PauliLine/HopfForm.lean b/TauCeti/Geometry/Manifold/Instances/Sphere/PauliLine/HopfForm.lean
+index 674e20940..d1b95fa8c 100644
+--- a/TauCeti/Geometry/Manifold/Instances/Sphere/PauliLine/HopfForm.lean
++++ b/TauCeti/Geometry/Manifold/Instances/Sphere/PauliLine/HopfForm.lean
+@@ -18,15 +18,13 @@ The Hopf connection on `S³` is the one-form `A = 2 λ|S³`, `A_z(v) = Im ⟪z,
+ (`TauCeti.mextDerivₗ_sphereContactForm_eq_mpullback_hopfMap`). This file relates it to the Pauli
+ eigenlines `L_ε`: the connection form of a unit section of `L_ε` is the pullback of `A` along the
+ section, read as a map to `S³`; the curvature form of the upper line pulls back along `h` to
+-`dA`; and the trace formula for the curvature becomes `i tr (P [dP, dP]) = -dA` on `S³`. It also
+-records the flux of the two lines divided by `2 π`.
++`dA`; and the trace formula for the curvature becomes `i tr (P [dP, dP]) = -dA` on `S³`.
+ 
+ ## Main results
+ 
+ * `TauCeti.pauliPhaseForm_eq_mpullback_sphereContactForm`: connection forms are pullbacks of `A`.
+ * `TauCeti.mpullback_hopfMap_pauliCurvatureForm_one`: `h^* f_1 = dA`.
+ * `TauCeti.I_mul_trace_pauli_commutator_hopfMap`: `i tr (P [dP, dP]) = -dA`.
+-* `TauCeti.inv_two_pi_mul_integralTopForm_pauliCurvatureForm`: the flux divided by `2 π` is `ε`.
+ -/
+ 
+ public section
+@@ -66,9 +64,8 @@ theorem pauliPhaseForm_eq_mpullback_sphereContactForm (hΩ : ∀ v w, Ω v w = (
+     exact mvfderiv_comp_apply x
+       ((contMDiff_coe_sphere (n := 3) (m := 1)).mdifferentiable one_ne_zero _) hz v
+   rw [pauliPhaseForm_apply, hd, hs.self_of_nhds, mpullback_apply_one]
+-  -- Evaluate the scalar multiple of a smooth one-form pointwise on the tangent vector.
+-  change _ = (2 : ℝ) * (Ω.sphereContactForm 3).val _ ![_]
+-  rw [SymplecticForm.sphereContactForm_apply, hΩ]
++  rw [Submodule.coe_smul, Pi.smul_apply, _root_.smul_apply, smul_eq_mul,
++    SymplecticForm.sphereContactForm_apply, hΩ]
+   ring
+ 
+ /-- **The curvature of the upper Pauli eigenline is that of the Hopf connection**: the Hopf map
+@@ -97,25 +94,4 @@ theorem I_mul_trace_pauli_commutator_hopfMap (hΩ : ∀ v w, Ω v w = (⟪v, w
+   simp only [Units.val_one, Int.cast_one, one_smul, one_div] at h
+   rw [h, ← mpullback_hopfMap_pauliCurvatureForm_one hΩ, mpullback_apply_pair]
+ 
+-/-- **The normalized flux of the Pauli eigenline `L_ε` is `ε`**, for the outward orientation of
+-`S²`. The curvature is `F = i f_ε`, so `∫ i F / (2 π) = -ε`. -/
+-theorem inv_two_pi_mul_integralTopForm_pauliCurvatureForm (ε : ℤˣ) :
+-    (2 * Real.pi)⁻¹ *
+-      integralTopForm (EuclideanSpace.basisFun (Fin 3) ℝ).toBasis.orientation.sphereOrientation
+-        (pauliCurvatureForm ε) = ((ε : ℤ) : ℝ) := by
+-  rw [integralTopForm_pauliCurvatureForm]
+-  exact inv_mul_cancel_left₀ (mul_ne_zero two_ne_zero Real.pi_ne_zero) _
+-
+-/-- **The normalized fluxes of the two Pauli bands add to zero.** -/
+-theorem inv_two_pi_mul_integralTopForm_pauliCurvatureForm_one_add_neg_one :
+-    (2 * Real.pi)⁻¹ *
+-        integralTopForm (EuclideanSpace.basisFun (Fin 3) ℝ).toBasis.orientation.sphereOrientation
+-          (pauliCurvatureForm 1) +
+-      (2 * Real.pi)⁻¹ *
+-        integralTopForm (EuclideanSpace.basisFun (Fin 3) ℝ).toBasis.orientation.sphereOrientation
+-          (pauliCurvatureForm (-1)) = 0 := by
+-  rw [inv_two_pi_mul_integralTopForm_pauliCurvatureForm,
+-    inv_two_pi_mul_integralTopForm_pauliCurvatureForm]
+-  norm_num
+-
+ end TauCeti
+diff --git a/TauCeti/Geometry/Manifold/Instances/Sphere/PauliLine/Section.lean b/TauCeti/Geometry/Manifold/Instances/Sphere/PauliLine/Section.lean
+index 047e423d2..e7276dc14 100644
+--- a/TauCeti/Geometry/Manifold/Instances/Sphere/PauliLine/Section.lean
++++ b/TauCeti/Geometry/Manifold/Instances/Sphere/PauliLine/Section.lean
+@@ -9,7 +9,9 @@ public import TauCeti.Geometry.Manifold.Instances.Sphere.PauliLine.Basic
+ public import TauCeti.Topology.ComplexProjectiveSpace.Hopf.Basic
+ import Mathlib.Analysis.InnerProductSpace.Calculus
+ import TauCeti.Analysis.InnerProductSpace.Complex.Basic
++import TauCeti.Analysis.InnerProductSpace.Normalize
+ import TauCeti.Analysis.InnerProductSpace.PiL2
++import TauCeti.Analysis.Normed.Module.Normalize
+ import TauCeti.Analysis.InnerProductSpace.SkewSymmetric.Basic
+ import TauCeti.Geometry.Manifold.MFDeriv.NormedSpace
+ 
+@@ -169,7 +171,7 @@ the north section for `k = 0` and the south section for `k = 1`; for `ε = -1` t
+ exchanged. It is `0` at the pole where `P_ε e_k` vanishes. -/
+ def pauliSection (ε : ℤˣ) (k : Fin 2) (x : S²) : PauliLine ε x :=
+   ‖pauliProjection ε x (EuclideanSpace.single k 1)‖⁻¹ •
+-    rangeRetraction (pauliProjection ε) x (EuclideanSpace.single k 1)
++    rangeRetraction ℝ (pauliProjection ε) x (EuclideanSpace.single k 1)
+ 
+ /-- The section `s_k`, read in `ℂ²`. -/
+ theorem coe_pauliSection (ε : ℤˣ) (k : Fin 2) (x : S²) :
+@@ -186,13 +188,10 @@ theorem norm_pauliSection {ε : ℤˣ} {k : Fin 2} {x : S²}
+ private theorem contMDiffAt_coe_pauliSection {ε : ℤˣ} {k : Fin 2} {x : S²}
+     (h : pauliProjection ε x (EuclideanSpace.single k 1) ≠ 0) :
+     ContMDiffAt (𝓡 2) 𝓘(ℝ, ℂ²) ∞ (fun y ↦ (pauliSection ε k y : ℂ²)) x := by
+-  have hq : ContDiffAt ℝ ∞ (fun w : ℂ² ↦ ‖w‖⁻¹ • w)
+-      (pauliProjection ε x (EuclideanSpace.single k 1)) :=
+-    ((contDiffAt_norm ℝ h).inv (norm_ne_zero_iff.2 h)).smul contDiffAt_id
+   simp only [coe_pauliSection]
+-  exact ContMDiffAt.comp (g := fun w : ℂ² ↦ ‖w‖⁻¹ • w)
+-    (f := fun y ↦ pauliProjection ε y (EuclideanSpace.single k 1)) x hq.contMDiffAt
+-    (contMDiff_pauliProjection_const ε _ x)
++  exact ContMDiffAt.comp (g := (NormedSpace.normalize : ℂ² → ℂ²))
++    (f := fun y ↦ pauliProjection ε y (EuclideanSpace.single k 1)) x
++    (NormedSpace.contDiffAt_normalize h).contMDiffAt (contMDiff_pauliProjection_const ε _ x)
+ 
+ /-- The section `s_k` is smooth where `P_ε e_k` does not vanish. -/
+ theorem contMDiffAt_pauliSection {ε : ℤˣ} {k : Fin 2} {x : S²}
+@@ -208,6 +207,11 @@ direction of `ε (x₀ - i x₁)`. It is `0` at the two poles. -/
+ def pauliTransition (ε : ℤˣ) (x : S²) : ℂ :=
+   NormedSpace.normalize (((ε : ℤ) : ℂ) * ((x : ℝ³) 0 - (x : ℝ³) 1 * I))
+ 
++/-- The transition is the normalized complex phase of `ε (x₀ - i x₁)`. -/
++theorem pauliTransition_apply (ε : ℤˣ) (x : S²) :
++    pauliTransition ε x =
++      NormedSpace.normalize (((ε : ℤ) : ℂ) * ((x : ℝ³) 0 - (x : ℝ³) 1 * I)) := (rfl)
++
+ /-- `(1 + ε x₂) P_ε(x) e₁ = ε (x₀ - i x₁) P_ε(x) e₀`. -/
+ private theorem smul_pauliProjection_single_one (ε : ℤˣ) (x : S²) :
+     (1 + ((ε : ℤ) : ℝ) * (x : ℝ³) 2) • pauliProjection ε x (EuclideanSpace.single 1 1) =
+@@ -232,19 +236,6 @@ private theorem smul_pauliProjection_single_one (ε : ℤˣ) (x : S²) :
+         ((x : ℝ³) 2 : ℂ) * (x : ℝ³) 2) * hε +
+       (2⁻¹ : ℂ) * (((ε : ℤ) : ℂ) * ((ε : ℤ) : ℂ)) * (((x : ℝ³) 1 : ℂ) * (x : ℝ³) 1) * I_mul_I
+ 
+-/-- If `c q = w p` with `c > 0`, the unit vectors of `q` and `p` differ by the phase of `w`. -/
+-private theorem inv_norm_smul_eq_normalize_smul {p q : ℂ²} {c : ℝ} {w : ℂ} (hc : 0 < c)
+-    (h : c • q = w • p) : ‖q‖⁻¹ • q = NormedSpace.normalize w • ‖p‖⁻¹ • p := by
+-  have hn : c * ‖q‖ = ‖w‖ * ‖p‖ := by
+-    have h' := congrArg norm h
+-    rwa [norm_smul, norm_smul, Real.norm_of_nonneg hc.le] at h'
+-  have hq : q = c⁻¹ • w • p := by rw [← h, smul_smul, inv_mul_cancel₀ hc.ne', one_smul]
+-  have hq' : ‖q‖⁻¹ * c⁻¹ = ‖w‖⁻¹ * ‖p‖⁻¹ := by rw [← mul_inv, ← mul_inv, mul_comm ‖q‖, hn]
+-  calc ‖q‖⁻¹ • q = ‖q‖⁻¹ • c⁻¹ • w • p := congrArg (‖q‖⁻¹ • ·) hq
+-    _ = (‖w‖⁻¹ * ‖p‖⁻¹) • w • p := by rw [smul_smul, hq']
+-    _ = NormedSpace.normalize w • ‖p‖⁻¹ • p := by
+-      rw [NormedSpace.normalize, smul_assoc, smul_comm w ‖p‖⁻¹, smul_smul]
+-
+ /-- **The transition between the two unit sections**: `s₁ = g s₀` for the phase `g` of
+ `ε (x₀ - i x₁)`, wherever `s₀` is a unit vector. -/
+ theorem coe_pauliSection_one_eq_smul {ε : ℤˣ} {x : S²}
+@@ -255,8 +246,8 @@ theorem coe_pauliSection_one_eq_smul {ε : ℤˣ} {x : S²}
+     have h' : 0 < ‖pauliProjection ε x (EuclideanSpace.single 0 1)‖ ^ 2 :=
+       pow_pos (norm_pos_iff.2 h₀) 2
+     linarith
+-  rw [coe_pauliSection, coe_pauliSection]
+-  exact inv_norm_smul_eq_normalize_smul hc (smul_pauliProjection_single_one ε x)
++  rw [coe_pauliSection, coe_pauliSection, pauliTransition_apply]
++  exact NormedSpace.inv_norm_smul_eq_normalize_smul hc (smul_pauliProjection_single_one ε x)
+ 
+ /-- The transition phase has modulus one where both sections are unit vectors. -/
+ theorem norm_pauliTransition {ε : ℤˣ} {x : S²}
+@@ -285,41 +276,15 @@ theorem pauliPhaseForm_apply (ε : ℤˣ) (s : Π x, PauliLine ε x) (x : S²)
+     ← inner_pauliProjection, map_smul, pauliProjection_coe,
+     im_inner_eq_real_inner_I_smul, inner_real_eq_re_inner ℂ]
+ 
+-/-- A vector `w` orthogonal to `s` is `⟪j, w⟫ j`, if `s` and `j` are an orthonormal frame. -/
+-private theorem eq_smul_of_inner_eq {E : Type*} [NormedAddCommGroup E] [InnerProductSpace ℝ E]
+-    {s j w : E} {θ : ℝ} (h : ∀ u, ⟪s, u⟫_ℝ ^ 2 + ⟪j, u⟫_ℝ ^ 2 = ‖u‖ ^ 2) (hs : ⟪w, s⟫_ℝ = 0)
+-    (hj : ⟪j, s⟫_ℝ = 0) (hj₁ : ‖j‖ = 1) (hθ : ⟪j, w⟫_ℝ = θ) : w = θ • j := by
+-  have h' := h (w - θ • j)
+-  rw [inner_sub_right, inner_sub_right, real_inner_smul_right, real_inner_smul_right,
+-    (real_inner_comm _ _).trans hs, (real_inner_comm _ _).trans hj, real_inner_self_eq_norm_sq,
+-    hj₁, hθ] at h'
+-  exact sub_eq_zero.1 (norm_eq_zero.1 ((pow_eq_zero_iff two_ne_zero).1
+-    (h'.symm.trans (by ring))))
+-
+ /-- **The connection in a unit section**: `∇ s_k = θ_k ⊗ i s_k`. -/
+ theorem pauliConnection_pauliSection {ε : ℤˣ} {k : Fin 2} {x : S²}
+     (h : pauliProjection ε x (EuclideanSpace.single k 1) ≠ 0) (v : TangentSpace (𝓡 2) x) :
+     pauliConnection ε (pauliSection ε k) x v =
+       pauliPhaseForm ε (pauliSection ε k) x v •
+         pauliComplexStructure ε x (pauliSection ε k x) := by
+-  have hL := isHermitianLine_pauliConnection ε
+-  have h₁ := norm_pauliSection h
+-  have hs := hL.isMetricCompatible.inner_apply_self_eq_zero_of_eventually_norm_eq_one
++  exact (isHermitianLine_pauliConnection ε).apply_eq_phaseForm_smul
+     ((contMDiffAt_pauliSection h).mdifferentiableAt (by simp))
+     ((eventually_pauliProjection_ne_zero h).mono fun y hy ↦ norm_pauliSection hy) v
+-  have hJ : ⟪pauliComplexStructure ε x (pauliSection ε k x), pauliSection ε k x⟫_ℝ = 0 :=
+-    inner_apply_self_eq_zero_of_skew (hL.inner_apply_left x) _
+-  exact eq_smul_of_inner_eq (fun u ↦ hL.inner_sq_add_inner_apply_sq_eq_norm_sq h₁ u) hs hJ
+-    ((hL.norm_apply x _).trans h₁) (by rw [pauliPhaseForm, CovariantDerivative.phaseForm_apply])
+-
+-/-- Rescaling a curve `p` by a real function `g` multiplies `Im ⟪p, p'⟫` by `g ^ 2`. -/
+-private theorem im_inner_smul_smul_add_smul (g d : ℝ) (p q : ℂ²) :
+-    (⟪g • p, g • q + d • p⟫_ℂ).im = g ^ 2 * (⟪p, q⟫_ℂ).im := by
+-  rw [← Complex.coe_smul g p, ← Complex.coe_smul g q, ← Complex.coe_smul d p, inner_add_right,
+-    inner_smul_left, inner_smul_right, inner_smul_left, inner_smul_right, Complex.conj_ofReal,
+-    Complex.add_im, Complex.im_ofReal_mul, Complex.im_ofReal_mul, Complex.im_ofReal_mul,
+-    Complex.im_ofReal_mul, show (⟪p, p⟫_ℂ).im = 0 from inner_self_im (𝕜 := ℂ) p]
+-  ring
+ 
+ /-- The one-form of `s_k` in terms of `P_ε e_k`. -/
+ private theorem pauliPhaseForm_pauliSection {ε : ℤˣ} {k : Fin 2} {x : S²}
+@@ -335,20 +300,21 @@ private theorem pauliPhaseForm_pauliSection {ε : ℤˣ} {k : Fin 2} {x : S²}
+       (f := fun y ↦ pauliProjection ε y (EuclideanSpace.single k 1)) x
+       (((contDiffAt_norm ℝ (n := 1) h).inv (norm_ne_zero_iff.2 h)).differentiableAt
+         one_ne_zero).mdifferentiableAt (hP.mdifferentiable (by simp) x)
+-  have hs : (fun y ↦ (pauliSection ε k y : ℂ²)) =
+-      (fun y ↦ ‖pauliProjection ε y (EuclideanSpace.single k 1)‖⁻¹) •
+-        fun y ↦ pauliProjection ε y (EuclideanSpace.single k 1) :=
+-    funext fun y ↦ coe_pauliSection ε k y
+-  have hd : mvfderiv (𝓡 2) (fun y ↦ (pauliSection ε k y : ℂ²)) x v =
+-      ‖pauliProjection ε x (EuclideanSpace.single k 1)‖⁻¹ •
+-          mvfderiv (𝓡 2) (fun y ↦ pauliProjection ε y (EuclideanSpace.single k 1)) x v +
+-        mvfderiv (𝓡 2) (fun y ↦ ‖pauliProjection ε y (EuclideanSpace.single k 1)‖⁻¹) x v •
+-          pauliProjection ε x (EuclideanSpace.single k 1) := by
+-    rw [hs, mvfderiv_smul_algebra hg (hP.mdifferentiable (by simp) x)]
+-    -- Evaluate the sum of the two linear maps, including `smulRight`, on `v`.
+-    rfl
+-  rw [pauliPhaseForm_apply, hd, coe_pauliSection, im_inner_smul_smul_add_smul,
+-    mvfderiv_pauliProjection_apply, inv_pow]
++  let g : S² → ℝ := fun y ↦ ‖pauliProjection ε y (EuclideanSpace.single k 1)‖⁻¹
++  let u : Π y, PauliLine ε y := fun y ↦
++    rangeRetraction ℝ (pauliProjection ε) y (EuclideanSpace.single k 1)
++  have hs : pauliSection ε k = g • u := by
++    funext y
++    rw [pauliSection, Pi.smul_apply']
++  have hu : MDifferentiableAt (𝓡 2) ((𝓡 2).prod 𝓘(ℝ, ℂ))
++      (fun y ↦ TotalSpace.mk' ℂ (E := PauliLine ε) y (u y)) x :=
++    (contMDiffAt_pauliLine_section_iff.2 (by
++      simpa only [u, coe_rangeRetraction_apply] using hP x)).mdifferentiableAt (by simp)
++  have hphase : pauliPhaseForm ε (g • u) x = g x ^ 2 • pauliPhaseForm ε u x :=
++    CovariantDerivative.phaseForm_smul (pauliConnection ε) (pauliComplexStructure ε) u
++      ((isHermitianLine_pauliConnection ε).inner_apply_left x) hg hu
++  rw [hs, hphase, _root_.smul_apply, smul_eq_mul, pauliPhaseForm_apply]
++  simp only [g, u, coe_rangeRetraction_apply, mvfderiv_pauliProjection_apply, inv_pow]
+ 
+ private theorem im_inner_pauliProjection_single_zero (ε : ℤˣ) (x : S²) (y : ℝ³) :
+     (⟪pauliProjection ε x (EuclideanSpace.single 0 1),
+@@ -428,8 +394,7 @@ theorem pauliPhaseForm_pauliSection_one_sub_zero {ε : ℤˣ} {x : S²}
+       pauliTransition ε x • mvfderiv (𝓡 2) (fun y ↦ (pauliSection ε 0 y : ℂ²)) x v +
+         mvfderiv (𝓡 2) (pauliTransition ε) x v • (pauliSection ε 0 x : ℂ²) := by
+     rw [hev.mvfderiv_eq, mvfderiv_smul_algebra (mdifferentiableAt_pauliTransition h₀ h₁) hs₀]
+-    -- Evaluate the sum of the two linear maps, including `smulRight`, on `v`.
+-    rfl
++    simp only [_root_.add_apply, _root_.smul_apply, ContinuousLinearMap.smulRight_apply]
+   have hss : ⟪(pauliSection ε 0 x : ℂ²), (pauliSection ε 0 x : ℂ²)⟫_ℂ = 1 := by
+     rw [inner_self_eq_norm_sq_to_K, Submodule.norm_coe, norm_pauliSection h₀]
+     simp
+diff --git a/TauCeti/Geometry/Manifold/VectorBundle/CovariantDerivative/Curvature/HermitianLine.lean b/TauCeti/Geometry/Manifold/VectorBundle/CovariantDerivative/Curvature/HermitianLine.lean
+index 97872cee3..30bbbe9bd 100644
+--- a/TauCeti/Geometry/Manifold/VectorBundle/CovariantDerivative/Curvature/HermitianLine.lean
++++ b/TauCeti/Geometry/Manifold/VectorBundle/CovariantDerivative/Curvature/HermitianLine.lean
+@@ -142,6 +142,19 @@ theorem inner_sq_add_inner_apply_sq_eq_norm_sq (hL : cov.IsHermitianLine J) {x :
+   (orthonormal_self_apply_of_skew_of_sq_neg_id (hL.inner_apply_left x) (hL.apply_apply x)
+     ha).inner_sq_add_inner_sq_eq_norm_sq (hL.finrank_fiber x) w
+ 
++/-- In a unit section of a Hermitian line, the covariant derivative is the phase form
++times the complex-structure image of the section, `∇_v u = θ_u(v) J u`. -/
++theorem apply_eq_phaseForm_smul (hL : cov.IsHermitianLine J) {u : Π x : M, V x} {x : M}
++    (hu : MDiffAt (T% u) x) (hu₁ : ∀ᶠ y in 𝓝 x, ‖u y‖ = 1) (v : TangentSpace I x) :
++    cov u x v = cov.phaseForm J u x v • J x (u x) := by
++  have h := (orthonormal_self_apply_of_skew_of_sq_neg_id (hL.inner_apply_left x)
++    (hL.apply_apply x) hu₁.self_of_nhds).eq_inner_smul_add_inner_smul
++      (hL.finrank_fiber x) (cov u x v)
++  rw [real_inner_comm (u x) (cov u x v),
++    hL.isMetricCompatible.inner_apply_self_eq_zero_of_eventually_norm_eq_one hu hu₁ v,
++    zero_smul, zero_add, ← phaseForm_apply] at h
++  exact h
++
+ /-- **The phase form under a change of unit section.** Let `e` and `u` be sections of a
+ Hermitian line, differentiable at `x`, with `e` of length one near `x` and `u` of length one at
+ `x`. Write `u = z₀ e + z₁ J e` with `z₀ = ⟪e, u⟫` and `z₁ = ⟪J e, u⟫`. Then the phase forms differ
+diff --git a/TauCeti/Geometry/Manifold/VectorBundle/CovariantDerivative/IdempotentRange.lean b/TauCeti/Geometry/Manifold/VectorBundle/CovariantDerivative/IdempotentRange.lean
+index 72b874655..ea5dc7509 100644
+--- a/TauCeti/Geometry/Manifold/VectorBundle/CovariantDerivative/IdempotentRange.lean
++++ b/TauCeti/Geometry/Manifold/VectorBundle/CovariantDerivative/IdempotentRange.lean
+@@ -8,32 +8,14 @@ module
+ public import TauCeti.Geometry.Manifold.VectorBundle.CovariantDerivative.Summand
+ public import TauCeti.Geometry.Manifold.VectorBundle.CovariantDerivative.Trivial
+ public import TauCeti.Geometry.Manifold.VectorBundle.IdempotentRange
+-import Mathlib.Analysis.InnerProductSpace.Calculus
+-import TauCeti.Geometry.Manifold.VectorBundle.Bilinear.Section
+-import TauCeti.Geometry.Manifold.VectorBundle.Hom.Basic
+ 
+ /-!
+-# The connection on the range of a smooth family of projections
++# The connection on the range of a family of projections
+ 
+-For a smooth family `p` of idempotent operators on a fixed space `F`, the ranges of `p x` form a
+-smooth subbundle of the trivial bundle (`TauCeti.rangeContMDiffVectorBundle`). Differentiating a
+-section as a function to `F` and projecting gives its connection `p ∘ d`. The operators may be
+-linear over an extension `𝕜'` of `ℝ`, for instance over `ℂ`, while differentiation is real.
+-
+-## Main definitions
+-
+-* `TauCeti.rangeInclusion`, `TauCeti.rangeRetraction`: the inclusion of the range bundle in the
+-  trivial bundle, and the projection onto it.
+-* `TauCeti.rangeConnection`: the connection `p ∘ d`.
+-* `TauCeti.rangeInnerProductSpace`: the real inner product that the ranges inherit.
+-
+-## Main results
+-
+-* `TauCeti.contMDiffAt_range_section_iff`: a section is smooth exactly when it is smooth as a
+-  function to `F`.
+-* `TauCeti.contMDiff_rangeInclusion`, `TauCeti.contMDiff_rangeRetraction`: both maps are smooth.
+-* `TauCeti.contMDiffCovariantDerivative_rangeConnection`: the connection is smooth.
+-* `TauCeti.isMetricCompatible_rangeConnection`: for self-adjoint projections it is metric.
++For a `C^1` family of idempotents, the range inherits the connection of the trivial bundle.
++The connection is `C^n` for `C^(n+1)` projections; it respects the metric for self-adjoint
++projections over a real base. The geometric range maps themselves are in
++`TauCeti.Geometry.Manifold.VectorBundle.IdempotentRange`.
+ -/
+ 
+ public section
+@@ -45,7 +27,7 @@ open scoped ContDiff InnerProductSpace Manifold
+ 
+ namespace TauCeti
+ 
+-section Section
++section Connection
+ 
+ variable {𝕜 𝕜' : Type*} [NontriviallyNormedField 𝕜] [NontriviallyNormedField 𝕜']
+   [NormedAlgebra 𝕜 𝕜']
+@@ -53,251 +35,94 @@ variable {𝕜 𝕜' : Type*} [NontriviallyNormedField 𝕜] [NontriviallyNormed
+   {HB : Type*} [TopologicalSpace HB] {I : ModelWithCorners 𝕜 EB HB}
+   {B : Type*} [TopologicalSpace B] [ChartedSpace HB B]
+   {F : Type*} [NormedAddCommGroup F] [NormedSpace 𝕜 F] [NormedSpace 𝕜' F]
+-  [IsScalarTower 𝕜 𝕜' F] [CompleteSpace F]
++  [IsScalarTower 𝕜 𝕜' F] [CompleteSpace F] [CompleteSpace 𝕜]
+   {n : ℕ∞ω} {p : B → F →L[𝕜'] F}
+   {F' : Type*} [NormedAddCommGroup F'] [NormedSpace 𝕜 F'] [NormedSpace 𝕜' F']
+-  [IsScalarTower 𝕜 𝕜' F']
+-
+-/-- A section of the range bundle is smooth at a point exactly when it is smooth there as a
+-function to the ambient space. -/
+-theorem contMDiffAt_range_section_iff
+-    (hp : ContMDiff I 𝓘(𝕜, F →L[𝕜'] F) n p) (hidem : ∀ x, IsIdempotentElem (p x))
+-    (hF' : ∀ x, Nonempty (F' ≃L[𝕜'] (p x).range)) {s : Π x, (p x).range} {x : B} :
+-    let _ := rangeFiberBundle hp.continuous hidem hF'
+-    let _ := rangeVectorBundle hp.continuous hidem hF'
+-    let _ := VectorBundle.restrictScalars 𝕜 𝕜' F' (fun x ↦ (p x).range)
+-    ContMDiffAt I (I.prod 𝓘(𝕜, F')) n
+-      (fun y ↦ TotalSpace.mk' F' (E := fun x ↦ (p x).range) y (s y)) x ↔
+-      ContMDiffAt I 𝓘(𝕜, F) n (fun y ↦ (s y : F)) x := by
+-  let _ := rangeFiberBundle hp.continuous hidem hF'
+-  let _ := rangeVectorBundle hp.continuous hidem hF'
+-  let _ := VectorBundle.restrictScalars 𝕜 𝕜' F' (fun x ↦ (p x).range)
+-  dsimp only
+-  have h := contMDiffAt_range_iff (J := I) hp hidem hF'
+-    (f := fun y ↦ (⟨y, s y⟩ : TotalSpace F' fun x ↦ (p x).range)) (x := x)
+-  exact ⟨fun hs ↦ (h.1 hs).snd, fun hs ↦ h.2 (contMDiffAt_id.prodMk hs)⟩
+-
+-end Section
+-
+-section Connection
+-
+-variable {𝕜' : Type*} [NontriviallyNormedField 𝕜'] [NormedAlgebra ℝ 𝕜']
+-  {EB : Type*} [NormedAddCommGroup EB] [NormedSpace ℝ EB] [FiniteDimensional ℝ EB]
+-  {HB : Type*} [TopologicalSpace HB] {I : ModelWithCorners ℝ EB HB}
+-  {B : Type*} [TopologicalSpace B] [ChartedSpace HB B] [T2Space B] [IsManifold I ∞ B]
+-  {F : Type*} [NormedAddCommGroup F] [NormedSpace ℝ F] [NormedSpace 𝕜' F]
+-  [IsScalarTower ℝ 𝕜' F] [CompleteSpace F] {p : B → F →L[𝕜'] F}
+-  {F' : Type*} [NormedAddCommGroup F'] [NormedSpace ℝ F'] [NormedSpace 𝕜' F']
+-  [IsScalarTower ℝ 𝕜' F'] [FiniteDimensional ℝ F']
+-
+-variable (p) in
+-/-- The inclusion of the range bundle of `p` in the trivial bundle, over `ℝ`. -/
+-def rangeInclusion (x : B) : (p x).range →L[ℝ] Bundle.Trivial B F x :=
+-  (p x).range.subtypeL.restrictScalars ℝ
+-
+-variable (p) in
+-/-- The projection of the trivial bundle onto the range bundle of `p`, over `ℝ`. -/
+-def rangeRetraction (x : B) : Bundle.Trivial B F x →L[ℝ] (p x).range :=
+-  (p x).rangeRestrict.restrictScalars ℝ
+-
+-omit [TopologicalSpace B] [T2Space B] [CompleteSpace F] in
+-/-- The inclusion of the range bundle, on vectors. -/
+-@[simp]
+-theorem rangeInclusion_apply (x : B) (a : (p x).range) : rangeInclusion p x a = (a : F) := (rfl)
+-
+-omit [TopologicalSpace B] [T2Space B] [CompleteSpace F] in
+-/-- The projection onto the range bundle is `p`. -/
+-@[simp]
+-theorem coe_rangeRetraction_apply (x : B) (w : F) : (rangeRetraction p x w : F) = p x w := (rfl)
+-
+-omit [TopologicalSpace B] [T2Space B] [CompleteSpace F] in
+-/-- Retracting to the range and then including in the ambient space gives the original map,
+-viewed as a real operator. -/
+-theorem rangeInclusion_comp_rangeRetraction (x : B) :
+-    (rangeInclusion p x).comp (rangeRetraction p x) = (p x).restrictScalars ℝ :=
+-  ContinuousLinearMap.ext fun w ↦
+-    (rangeInclusion_apply (p := p) x (rangeRetraction p x w)).trans
+-      (coe_rangeRetraction_apply (p := p) x w)
+-
+-omit [TopologicalSpace B] [T2Space B] [CompleteSpace F] in
+-/-- The projection onto the range bundle fixes its vectors. -/
+-theorem rangeRetraction_coe (hidem : ∀ x, IsIdempotentElem (p x)) (x : B) (a : (p x).range) :
+-    rangeRetraction p x (a : F) = a :=
+-  Subtype.ext (ContinuousLinearMap.IsIdempotentElem.apply_coe_range (hidem x) a)
+-
+-omit [TopologicalSpace B] [T2Space B] [CompleteSpace F] in
+-/-- The projection onto the range bundle is a left inverse of the inclusion. -/
+-theorem rangeRetraction_rangeInclusion (hidem : ∀ x, IsIdempotentElem (p x)) (x : B)
+-    (a : (p x).range) : rangeRetraction p x (rangeInclusion p x a) = a :=
+-  rangeRetraction_coe hidem x a
+-
+-/-- The inclusion of the range bundle in the trivial bundle is smooth. -/
+-theorem contMDiff_rangeInclusion
+-    (hp : ContMDiff I 𝓘(ℝ, F →L[𝕜'] F) ∞ p) (hidem : ∀ x, IsIdempotentElem (p x))
+-    (hF' : ∀ x, Nonempty (F' ≃L[𝕜'] (p x).range)) :
+-    let _ := rangeFiberBundle hp.continuous hidem hF'
+-    let _ := rangeVectorBundle hp.continuous hidem hF'
+-    let _ := VectorBundle.restrictScalars ℝ 𝕜' F' (fun x ↦ (p x).range)
+-    ContMDiff I (I.prod 𝓘(ℝ, F' →L[ℝ] F)) ∞ fun x ↦ TotalSpace.mk' (F' →L[ℝ] F)
+-      (E := fun x ↦ (p x).range →L[ℝ] Bundle.Trivial B F x) x (rangeInclusion p x) := by
+-  let _ := rangeFiberBundle hp.continuous hidem hF'
+-  let _ := rangeVectorBundle hp.continuous hidem hF'
+-  let _ := VectorBundle.restrictScalars ℝ 𝕜' F' (fun x ↦ (p x).range)
+-  let _ := rangeContMDiffVectorBundle hp hidem hF'
+-  dsimp only
+-  exact (Manifold.contMDiff_hom_iff _).2 fun _ hs ↦ Bundle.Trivial.contMDiff_mk_iff.2
+-    ⟨contMDiff_id, fun x ↦ (contMDiffAt_range_section_iff hp hidem hF').1 (hs x)⟩
+-
+-/-- A differentiable section of the range bundle is differentiable in the ambient space. -/
+-theorem mdifferentiableAt_coe_range
+-    (hp : ContMDiff I 𝓘(ℝ, F →L[𝕜'] F) ∞ p) (hidem : ∀ x, IsIdempotentElem (p x))
+-    (hF' : ∀ x, Nonempty (F' ≃L[𝕜'] (p x).range)) {s : Π x, (p x).range} {x : B} :
+-    let _ := rangeFiberBundle hp.continuous hidem hF'
+-    let _ := rangeVectorBundle hp.continuous hidem hF'
+-    let _ := VectorBundle.restrictScalars ℝ 𝕜' F' (fun x ↦ (p x).range)
+-    MDifferentiableAt I (I.prod 𝓘(ℝ, F'))
+-      (fun y ↦ TotalSpace.mk' F' (E := fun y ↦ (p y).range) y (s y)) x →
+-      MDifferentiableAt I 𝓘(ℝ, F) (fun y ↦ (s y : F)) x := by
+-  let _ := rangeFiberBundle hp.continuous hidem hF'
+-  let _ := rangeVectorBundle hp.continuous hidem hF'
+-  let _ := VectorBundle.restrictScalars ℝ 𝕜' F' (fun x ↦ (p x).range)
+-  let _ := rangeContMDiffVectorBundle hp hidem hF'
+-  dsimp only
+-  intro hs
+-  exact Bundle.Trivial.mdifferentiableAt_section_iff.1
+-    (((contMDiff_rangeInclusion hp hidem hF').mdifferentiable (by simp) x).clm_bundle_apply hs)
+-
+-omit [FiniteDimensional ℝ F'] in
+-/-- The projection of the trivial bundle onto the range bundle is smooth. -/
+-theorem contMDiff_rangeRetraction [FiniteDimensional ℝ F]
+-    (hp : ContMDiff I 𝓘(ℝ, F →L[𝕜'] F) ∞ p) (hidem : ∀ x, IsIdempotentElem (p x))
+-    (hF' : ∀ x, Nonempty (F' ≃L[𝕜'] (p x).range)) :
+-    let _ := rangeFiberBundle hp.continuous hidem hF'
+-    let _ := rangeVectorBundle hp.continuous hidem hF'
+-    let _ := VectorBundle.restrictScalars ℝ 𝕜' F' (fun x ↦ (p x).range)
+-    ContMDiff I (I.prod 𝓘(ℝ, F →L[ℝ] F')) ∞ fun x ↦ TotalSpace.mk' (F →L[ℝ] F')
+-      (E := fun x ↦ Bundle.Trivial B F x →L[ℝ] (p x).range) x (rangeRetraction p x) := by
+-  let _ := rangeFiberBundle hp.continuous hidem hF'
+-  let _ := rangeVectorBundle hp.continuous hidem hF'
+-  let _ := VectorBundle.restrictScalars ℝ 𝕜' F' (fun x ↦ (p x).range)
+-  let _ := rangeContMDiffVectorBundle hp hidem hF'
+-  dsimp only
+-  have hpr : ContMDiff I 𝓘(ℝ, F →L[ℝ] F) ∞ fun x ↦ (p x).restrictScalars ℝ :=
+-    (ContinuousLinearMap.restrictScalarsIsometry 𝕜' F F ℝ ℝ
+-      ).toContinuousLinearMap.contDiff.comp_contMDiff hp
+-  exact (Manifold.contMDiff_hom_iff _).2 fun _ hs x ↦
+-    (contMDiffAt_range_section_iff hp hidem hF').2
+-      ((hpr x).clm_apply ((Bundle.Trivial.contMDiff_mk_iff.1 hs).2 x))
++  [IsScalarTower 𝕜 𝕜' F'] [FiniteDimensional 𝕜 F']
+ 
+ /-- The **connection `p ∘ d` on the range bundle** of a smooth family `p` of projections. -/
+ def rangeConnection
+-    (hp : ContMDiff I 𝓘(ℝ, F →L[𝕜'] F) ∞ p) (hidem : ∀ x, IsIdempotentElem (p x))
+-    (hF' : ∀ x, Nonempty (F' ≃L[𝕜'] (p x).range)) :
++    (hp : ContMDiff I 𝓘(𝕜, F →L[𝕜'] F) n p) (hidem : ∀ x, IsIdempotentElem (p x))
++    (hF' : ∀ x, Nonempty (F' ≃L[𝕜'] (p x).range)) (hn : n ≠ 0) :
+     let _ := rangeFiberBundle hp.continuous hidem hF'
+     let _ := rangeVectorBundle hp.continuous hidem hF'
+-    let _ := VectorBundle.restrictScalars ℝ 𝕜' F' (fun x ↦ (p x).range)
++    let _ := VectorBundle.restrictScalars 𝕜 𝕜' F' (fun x ↦ (p x).range)
+     CovariantDerivative I F' (fun x ↦ (p x).range) :=
+   let _ := rangeFiberBundle hp.continuous hidem hF'
+   let _ := rangeVectorBundle hp.continuous hidem hF'
+-  let _ := VectorBundle.restrictScalars ℝ 𝕜' F' (fun x ↦ (p x).range)
+-  (CovariantDerivative.trivial (I := I) (M := B) F).summand (rangeInclusion p) (rangeRetraction p)
+-    ((contMDiff_rangeInclusion hp hidem hF').mdifferentiable (by simp))
+-    (rangeRetraction_rangeInclusion hidem)
++  let _ := VectorBundle.restrictScalars 𝕜 𝕜' F' (fun x ↦ (p x).range)
++  (CovariantDerivative.trivial (I := I) (M := B) F).summand (rangeInclusion 𝕜 p) (rangeRetraction 𝕜 p)
++    ((contMDiff_rangeInclusion hp hidem hF').mdifferentiable hn)
++    (fun x a ↦ rangeRetraction_rangeInclusion 𝕜 (hidem x) a)
+ 
+ /-- The connection of the range bundle is the one induced on a direct summand of the trivial
+ bundle. -/
+ theorem rangeConnection_eq_summand
+-    (hp : ContMDiff I 𝓘(ℝ, F →L[𝕜'] F) ∞ p) (hidem : ∀ x, IsIdempotentElem (p x))
+-    (hF' : ∀ x, Nonempty (F' ≃L[𝕜'] (p x).range)) :
++    (hp : ContMDiff I 𝓘(𝕜, F →L[𝕜'] F) n p) (hidem : ∀ x, IsIdempotentElem (p x))
++    (hF' : ∀ x, Nonempty (F' ≃L[𝕜'] (p x).range)) (hn : n ≠ 0) :
+     let _ := rangeFiberBundle hp.continuous hidem hF'
+     let _ := rangeVectorBundle hp.continuous hidem hF'
+-    let _ := VectorBundle.restrictScalars ℝ 𝕜' F' (fun x ↦ (p x).range)
+-    rangeConnection hp hidem hF' =
++    let _ := VectorBundle.restrictScalars 𝕜 𝕜' F' (fun x ↦ (p x).range)
++    rangeConnection hp hidem hF' hn =
+       (CovariantDerivative.trivial (I := I) (M := B) F).summand
+-        (rangeInclusion p) (rangeRetraction p)
+-        ((contMDiff_rangeInclusion hp hidem hF').mdifferentiable (by simp))
+-        (rangeRetraction_rangeInclusion hidem) := (rfl)
++        (rangeInclusion 𝕜 p) (rangeRetraction 𝕜 p)
++        ((contMDiff_rangeInclusion hp hidem hF').mdifferentiable hn)
++        (fun x a ↦ rangeRetraction_rangeInclusion 𝕜 (hidem x) a) := (rfl)
+ 
+ /-- The connection of the range bundle differentiates a section as a function to the ambient space
+ and projects. -/
+ theorem coe_rangeConnection_apply
+-    (hp : ContMDiff I 𝓘(ℝ, F →L[𝕜'] F) ∞ p) (hidem : ∀ x, IsIdempotentElem (p x))
+-    (hF' : ∀ x, Nonempty (F' ≃L[𝕜'] (p x).range)) (s : Π x, (p x).range) (x : B)
++    (hp : ContMDiff I 𝓘(𝕜, F →L[𝕜'] F) n p) (hidem : ∀ x, IsIdempotentElem (p x))
++    (hF' : ∀ x, Nonempty (F' ≃L[𝕜'] (p x).range)) (hn : n ≠ 0) (s : Π x, (p x).range) (x : B)
+     (v : TangentSpace I x) :
+     let _ := rangeFiberBundle hp.continuous hidem hF'
+     let _ := rangeVectorBundle hp.continuous hidem hF'
+-    let _ := VectorBundle.restrictScalars ℝ 𝕜' F' (fun x ↦ (p x).range)
+-    (rangeConnection hp hidem hF' s x v : F) = p x (mvfderiv I (fun y ↦ (s y : F)) x v) := by
++    let _ := VectorBundle.restrictScalars 𝕜 𝕜' F' (fun x ↦ (p x).range)
++    (rangeConnection hp hidem hF' hn s x v : F) = p x (mvfderiv I (fun y ↦ (s y : F)) x v) := by
+   let _ := rangeFiberBundle hp.continuous hidem hF'
+   let _ := rangeVectorBundle hp.continuous hidem hF'
+-  let _ := VectorBundle.restrictScalars ℝ 𝕜' F' (fun x ↦ (p x).range)
++  let _ := VectorBundle.restrictScalars 𝕜 𝕜' F' (fun x ↦ (p x).range)
+   dsimp only
+   refine (congrArg Subtype.val (CovariantDerivative.summand_apply
+     (CovariantDerivative.trivial (I := I) (M := B) F)
+-    ((contMDiff_rangeInclusion hp hidem hF').mdifferentiable (by simp))
+-    (rangeRetraction_rangeInclusion hidem) s x v)).trans ?_
+-  exact congrArg (fun L : TangentSpace I x →L[ℝ] F ↦ p x (L v))
++    ((contMDiff_rangeInclusion hp hidem hF').mdifferentiable hn)
++    (fun x a ↦ rangeRetraction_rangeInclusion 𝕜 (hidem x) a) s x v)).trans ?_
++  exact congrArg (fun L : TangentSpace I x →L[𝕜] F ↦ p x (L v))
+     (CovariantDerivative.trivial_apply (I := I) F (fun y ↦ (s y : F)) x)
+ 
+-/-- The connection of the range bundle is smooth. -/
+-theorem contMDiffCovariantDerivative_rangeConnection [FiniteDimensional ℝ F]
+-    (hp : ContMDiff I 𝓘(ℝ, F →L[𝕜'] F) ∞ p) (hidem : ∀ x, IsIdempotentElem (p x))
++/-- A `C^(n+1)` projection family induces a `C^n` connection. -/
++theorem contMDiffCovariantDerivative_rangeConnection [IsManifold I 1 B] [FiniteDimensional 𝕜 F]
++    (hp : ContMDiff I 𝓘(𝕜, F →L[𝕜'] F) (n + 1) p) (hidem : ∀ x, IsIdempotentElem (p x))
+     (hF' : ∀ x, Nonempty (F' ≃L[𝕜'] (p x).range)) :
+     let _ := rangeFiberBundle hp.continuous hidem hF'
+     let _ := rangeVectorBundle hp.continuous hidem hF'
+-    let _ := VectorBundle.restrictScalars ℝ 𝕜' F' (fun x ↦ (p x).range)
+-    CovariantDerivative.ContMDiffCovariantDerivative (rangeConnection hp hidem hF') ∞ := by
++    let _ := VectorBundle.restrictScalars 𝕜 𝕜' F' (fun x ↦ (p x).range)
++    CovariantDerivative.ContMDiffCovariantDerivative (rangeConnection hp hidem hF' (by simp)) n := by
+   let _ := rangeFiberBundle hp.continuous hidem hF'
+   let _ := rangeVectorBundle hp.continuous hidem hF'
+-  let _ := VectorBundle.restrictScalars ℝ 𝕜' F' (fun x ↦ (p x).range)
++  let _ := VectorBundle.restrictScalars 𝕜 𝕜' F' (fun x ↦ (p x).range)
+   dsimp only
+   exact CovariantDerivative.ContMDiffCovariantDerivative.summand _
+-    ((contMDiff_rangeInclusion hp hidem hF').of_le (by simp))
+-    (contMDiff_rangeRetraction hp hidem hF')
+-    (rangeRetraction_rangeInclusion hidem)
++    (contMDiff_rangeInclusion hp hidem hF')
++    ((contMDiff_rangeRetraction hp hidem hF').of_le le_add_self)
++    (fun x a ↦ rangeRetraction_rangeInclusion 𝕜 (hidem x) a)
+ 
+ end Connection
+ 
+ section Metric
+ 
+ variable {𝕜' : Type*} [NontriviallyNormedField 𝕜'] [NormedAlgebra ℝ 𝕜']
+-  {EB : Type*} [NormedAddCommGroup EB] [NormedSpace ℝ EB] [FiniteDimensional ℝ EB]
++  {EB : Type*} [NormedAddCommGroup EB] [NormedSpace ℝ EB]
+   {HB : Type*} [TopologicalSpace HB] {I : ModelWithCorners ℝ EB HB}
+-  {B : Type*} [TopologicalSpace B] [ChartedSpace HB B] [T2Space B] [IsManifold I ∞ B]
++  {B : Type*} [TopologicalSpace B] [ChartedSpace HB B] [IsManifold I 1 B]
+   {F : Type*} [NormedAddCommGroup F] [InnerProductSpace ℝ F] [NormedSpace 𝕜' F]
+   [IsScalarTower ℝ 𝕜' F] [CompleteSpace F] [FiniteDimensional ℝ F] {p : B → F →L[𝕜'] F}
+   {F' : Type*} [NormedAddCommGroup F'] [NormedSpace ℝ F'] [NormedSpace 𝕜' F']
+   [IsScalarTower ℝ 𝕜' F'] [FiniteDimensional ℝ F']
+ 
+-variable (p) in
+-/-- The real inner product that the range of `p x` inherits from the ambient space. -/
+-abbrev rangeInnerProductSpace (x : B) : InnerProductSpace ℝ (p x).range :=
+-  inferInstanceAs (InnerProductSpace ℝ ((p x).range.restrictScalars ℝ))
+-
+-omit [FiniteDimensional ℝ EB] [T2Space B] [IsManifold I ∞ B] [FiniteDimensional ℝ F] in
+-/-- The metric that the range bundle inherits from the ambient space is smooth. -/
+-theorem isContMDiffRiemannianBundle_range
+-    (hp : ContMDiff I 𝓘(ℝ, F →L[𝕜'] F) ∞ p) (hidem : ∀ x, IsIdempotentElem (p x))
+-    (hF' : ∀ x, Nonempty (F' ≃L[𝕜'] (p x).range)) :
+-    let _ := rangeFiberBundle hp.continuous hidem hF'
+-    let _ := rangeVectorBundle hp.continuous hidem hF'
+-    let _ := VectorBundle.restrictScalars ℝ 𝕜' F' (fun x ↦ (p x).range)
+-    let _ := rangeInnerProductSpace p
+-    IsContMDiffRiemannianBundle I ∞ F' (fun x ↦ (p x).range) := by
+-  let _ := rangeFiberBundle hp.continuous hidem hF'
+-  let _ := rangeVectorBundle hp.continuous hidem hF'
+-  let _ := VectorBundle.restrictScalars ℝ 𝕜' F' (fun x ↦ (p x).range)
+-  let _ := rangeContMDiffVectorBundle hp hidem hF'
+-  let _ := rangeInnerProductSpace p
+-  dsimp only
+-  exact ⟨⟨fun x ↦ innerSL ℝ, fun x ↦ Manifold.contMDiffAt_bilinearField_of_apply₂ fun U W hU hW ↦
+-    (contDiff_inner (𝕜 := ℝ)).comp_contMDiffAt
+-      (((contMDiffAt_range_section_iff hp hidem hF').1 hU).prodMk_space
+-        ((contMDiffAt_range_section_iff hp hidem hF').1 hW)), fun _ _ _ ↦ rfl⟩⟩
+-
+ /-- **The connection of the range bundle is metric** when the projections are self-adjoint. -/
+ theorem isMetricCompatible_rangeConnection
+-    (hp : ContMDiff I 𝓘(ℝ, F →L[𝕜'] F) ∞ p) (hidem : ∀ x, IsIdempotentElem (p x))
++    (hp : ContMDiff I 𝓘(ℝ, F →L[𝕜'] F) 1 p) (hidem : ∀ x, IsIdempotentElem (p x))
+     (hF' : ∀ x, Nonempty (F' ≃L[𝕜'] (p x).range))
+     (hsymm : ∀ x v w, ⟪p x v, w⟫_ℝ = ⟪v, p x w⟫_ℝ) :
+     let _ := rangeFiberBundle hp.continuous hidem hF'
+@@ -306,18 +131,13 @@ theorem isMetricCompatible_rangeConnection
+     let _ := rangeInnerProductSpace p
+     let _ := rangeContMDiffVectorBundle hp hidem hF'
+     let _ := isContMDiffRiemannianBundle_range hp hidem hF'
+-    CovariantDerivative.IsMetricCompatible (rangeConnection hp hidem hF') := by
++    CovariantDerivative.IsMetricCompatible (rangeConnection hp hidem hF' one_ne_zero) := by
+   let _ := rangeFiberBundle hp.continuous hidem hF'
+   let _ := rangeVectorBundle hp.continuous hidem hF'
+   let _ := VectorBundle.restrictScalars ℝ 𝕜' F' (fun x ↦ (p x).range)
+   let _ := rangeContMDiffVectorBundle hp hidem hF'
+   let _ := rangeInnerProductSpace p
+-  have := isContMDiffRiemannianBundle_range hp hidem hF'
+-  have : IsContMDiffRiemannianBundle I 1 F' (fun x ↦ (p x).range) :=
+-    IsContMDiffRiemannianBundle.of_le (n := ∞) (by simp)
+-  have : ContMDiffVectorBundle 1 F' (fun x ↦ (p x).range) I :=
+-    ContMDiffVectorBundle.of_le (n := ∞) (by simp)
+-  have : IsManifold I 1 B := IsManifold.of_le (n := ∞) (by simp)
++  let _ := isContMDiffRiemannianBundle_range hp hidem hF'
+   dsimp only
+   rw [rangeConnection_eq_summand]
+   refine CovariantDerivative.isMetricCompatible_trivial.summand _ _ fun x a b ↦ ?_
+diff --git a/TauCeti/Geometry/Manifold/VectorBundle/CovariantDerivative/Trivial.lean b/TauCeti/Geometry/Manifold/VectorBundle/CovariantDerivative/Trivial.lean
+index 2404e7546..fecfae06a 100644
+--- a/TauCeti/Geometry/Manifold/VectorBundle/CovariantDerivative/Trivial.lean
++++ b/TauCeti/Geometry/Manifold/VectorBundle/CovariantDerivative/Trivial.lean
+@@ -94,24 +94,25 @@ end CovariantDerivative
+ 
+ namespace CovariantDerivative
+ 
+-variable {E : Type*} [NormedAddCommGroup E] [NormedSpace ℝ E]
+-  {H : Type*} [TopologicalSpace H] {I : ModelWithCorners ℝ E H}
++variable {𝕜 : Type*} [NontriviallyNormedField 𝕜]
++  {E : Type*} [NormedAddCommGroup E] [NormedSpace 𝕜 E]
++  {H : Type*} [TopologicalSpace H] {I : ModelWithCorners 𝕜 E H}
+   {M : Type*} [TopologicalSpace M] [ChartedSpace H M] [IsManifold I 1 M]
+-  {F : Type*} [NormedAddCommGroup F] [NormedSpace ℝ F] {n : ℕ∞ω}
++  {F : Type*} [NormedAddCommGroup F] [NormedSpace 𝕜 F] {n : ℕ∞ω}
+ 
+-/-- The canonical connection on a real trivial bundle is `C^n` on every open set: it sends
++/-- The canonical connection on a trivial bundle is `C^n` on every open set: it sends
+ sections which are `C^(n + 1)` there to derivatives which are `C^n` there. Unlike
+ `CovariantDerivative.contMDiffCovariantDerivativeOn_of_isOpen`, this needs no Hausdorff
+ hypothesis, since the derivative of a section at a point only depends on the section near it. -/
+ theorem contMDiffCovariantDerivativeOn_trivial {u : Set M} (hu : IsOpen u) :
+     ContMDiffCovariantDerivativeOn F n (trivial (I := I) (M := M) F).toFun u where
+   contMDiff {σ} hσ x hx := by
+-    have hf : ContMDiffAt I 𝓘(ℝ, F) (n + 1) σ x := by
++    have hf : ContMDiffAt I 𝓘(𝕜, F) (n + 1) σ x := by
+       simpa only [contMDiffAt_section_iff, Trivial.fiberBundle_trivializationAt',
+         Trivial.trivialization_apply] using hσ.contMDiffAt (hu.mem_nhds hx)
+     exact hf.contMDiffAt_totalSpaceMk_mvfderiv.contMDiffWithinAt
+ 
+-/-- The canonical connection on a real trivial bundle is `C^n` at every regularity order. -/
++/-- The canonical connection on a trivial bundle is `C^n` at every regularity order. -/
+ instance : ContMDiffCovariantDerivative (trivial (I := I) (M := M) F) n where
+   contMDiff := contMDiffCovariantDerivativeOn_trivial isOpen_univ
+ 
+diff --git a/TauCeti/Geometry/Manifold/VectorBundle/IdempotentRange.lean b/TauCeti/Geometry/Manifold/VectorBundle/IdempotentRange.lean
+index d94e0fc26..00ede083a 100644
+--- a/TauCeti/Geometry/Manifold/VectorBundle/IdempotentRange.lean
++++ b/TauCeti/Geometry/Manifold/VectorBundle/IdempotentRange.lean
+@@ -10,6 +10,11 @@ public import TauCeti.Topology.VectorBundle.RestrictScalars
+ public import TauCeti.Geometry.Manifold.VectorBundle.Prod
+ public import Mathlib.Geometry.Manifold.Diffeomorph
+ public import TauCeti.Geometry.Manifold.ContMDiff.IdempotentRange
++public import Mathlib.Geometry.Manifold.VectorBundle.Riemannian
++import TauCeti.Geometry.Manifold.VectorBundle.Hom.Basic
++import TauCeti.Geometry.Manifold.VectorBundle.Trivial
++import TauCeti.Geometry.Manifold.VectorBundle.Bilinear.Section
++import Mathlib.Analysis.InnerProductSpace.Calculus
+ 
+ /-!
+ # Smooth range bundles of idempotent families
+@@ -20,13 +25,15 @@ Ground-field differentiation is compatible with extension-linear projections, in
+ bases and complex fibres. A common range model is supplied explicitly. The complementary range
+ bundles sum smoothly to the fixed trivial ambient bundle, with inverse the two projections.
+ 
++The fibrewise inclusion and retraction are smooth, as is the inherited real fibre metric.
++
+ See Kato, *Perturbation Theory for Linear Operators*, Chapter I, §4.6.
+ -/
+ 
+ public section
+ 
+ open Bundle Set
+-open scoped Manifold ContDiff Ring
++open scoped Manifold ContDiff Ring InnerProductSpace
+ 
+ namespace TauCeti
+ 
+@@ -337,4 +344,175 @@ theorem rangeProdRangeOneSubDiffeomorph_symm_apply
+       ⟨q.1, ((p q.1).rangeRestrict q.2, (1 - p q.1).rangeRestrict q.2)⟩ :=
+   rangeProdRangeOneSubHomeomorph_symm_apply F' F'' hp.continuous hidem q
+ 
++noncomputable section
++
++/-- A section of the range bundle is smooth at a point exactly when it is smooth there as a
++function to the ambient space. -/
++theorem contMDiffAt_range_section_iff
++    (hp : ContMDiff I 𝓘(𝕜, F →L[𝕜'] F) n p) (hidem : ∀ x, IsIdempotentElem (p x))
++    (hF' : ∀ x, Nonempty (F' ≃L[𝕜'] (p x).range)) {s : Π x, (p x).range} {x : B} :
++    let _ := rangeFiberBundle hp.continuous hidem hF'
++    let _ := rangeVectorBundle hp.continuous hidem hF'
++    let _ := VectorBundle.restrictScalars 𝕜 𝕜' F' (fun x ↦ (p x).range)
++    ContMDiffAt I (I.prod 𝓘(𝕜, F')) n
++      (fun y ↦ TotalSpace.mk' F' (E := fun x ↦ (p x).range) y (s y)) x ↔
++      ContMDiffAt I 𝓘(𝕜, F) n (fun y ↦ (s y : F)) x := by
++  let _ := rangeFiberBundle hp.continuous hidem hF'
++  let _ := rangeVectorBundle hp.continuous hidem hF'
++  let _ := VectorBundle.restrictScalars 𝕜 𝕜' F' (fun x ↦ (p x).range)
++  dsimp only
++  have h := contMDiffAt_range_iff (J := I) hp hidem hF'
++    (f := fun y ↦ (⟨y, s y⟩ : TotalSpace F' fun x ↦ (p x).range)) (x := x)
++  exact ⟨fun hs ↦ (h.1 hs).snd, fun hs ↦ h.2 (contMDiffAt_id.prodMk hs)⟩
++
++variable (𝕜 p) in
++/-- The inclusion of the range bundle of `p` in the trivial bundle, over the ground field. -/
++def rangeInclusion (x : B) : (p x).range →L[𝕜] Bundle.Trivial B F x :=
++  (p x).range.subtypeL.restrictScalars 𝕜
++
++variable (𝕜 p) in
++/-- The projection of the trivial bundle onto the range bundle of `p`, over the ground field. -/
++def rangeRetraction (x : B) : Bundle.Trivial B F x →L[𝕜] (p x).range :=
++  (p x).rangeRestrict.restrictScalars 𝕜
++
++variable (𝕜) in
++omit [TopologicalSpace B] [CompleteSpace F] in
++/-- The inclusion of the range bundle, on vectors. -/
++@[simp]
++theorem rangeInclusion_apply (x : B) (a : (p x).range) : rangeInclusion 𝕜 p x a = (a : F) := (rfl)
++
++variable (𝕜) in
++omit [TopologicalSpace B] [CompleteSpace F] in
++/-- The projection onto the range bundle is `p`. -/
++@[simp]
++theorem coe_rangeRetraction_apply (x : B) (w : F) : (rangeRetraction 𝕜 p x w : F) = p x w := (rfl)
++
++variable (𝕜) in
++omit [TopologicalSpace B] [CompleteSpace F] in
++/-- Retracting to the range and then including in the ambient space gives the original map,
++viewed over the ground field. -/
++theorem rangeInclusion_comp_rangeRetraction (x : B) :
++    (rangeInclusion 𝕜 p x).comp (rangeRetraction 𝕜 p x) = (p x).restrictScalars 𝕜 :=
++  ContinuousLinearMap.ext fun w ↦
++    (rangeInclusion_apply 𝕜 (p := p) x (rangeRetraction 𝕜 p x w)).trans
++      (coe_rangeRetraction_apply 𝕜 (p := p) x w)
++
++variable (𝕜) in
++omit [TopologicalSpace B] [CompleteSpace F] in
++/-- The projection onto the range bundle fixes its vectors. -/
++theorem rangeRetraction_coe {x : B} (hidem : IsIdempotentElem (p x)) (a : (p x).range) :
++    rangeRetraction 𝕜 p x (a : F) = a :=
++  Subtype.ext (ContinuousLinearMap.IsIdempotentElem.apply_coe_range hidem a)
++
++variable (𝕜) in
++omit [TopologicalSpace B] [CompleteSpace F] in
++/-- The projection onto the range bundle is a left inverse of the inclusion. -/
++theorem rangeRetraction_rangeInclusion {x : B} (hidem : IsIdempotentElem (p x))
++    (a : (p x).range) : rangeRetraction 𝕜 p x (rangeInclusion 𝕜 p x a) = a :=
++  rangeRetraction_coe 𝕜 hidem a
++
++/-- The inclusion of the range bundle in the trivial bundle is `C^n`. -/
++theorem contMDiff_rangeInclusion [CompleteSpace 𝕜] [FiniteDimensional 𝕜 F']
++    (hp : ContMDiff I 𝓘(𝕜, F →L[𝕜'] F) n p) (hidem : ∀ x, IsIdempotentElem (p x))
++    (hF' : ∀ x, Nonempty (F' ≃L[𝕜'] (p x).range)) :
++    let _ := rangeFiberBundle hp.continuous hidem hF'
++    let _ := rangeVectorBundle hp.continuous hidem hF'
++    let _ := VectorBundle.restrictScalars 𝕜 𝕜' F' (fun x ↦ (p x).range)
++    ContMDiff I (I.prod 𝓘(𝕜, F' →L[𝕜] F)) n fun x ↦ TotalSpace.mk' (F' →L[𝕜] F)
++      (E := fun x ↦ (p x).range →L[𝕜] Bundle.Trivial B F x) x (rangeInclusion 𝕜 p x) := by
++  let _ := rangeFiberBundle hp.continuous hidem hF'
++  let _ := rangeVectorBundle hp.continuous hidem hF'
++  let _ := VectorBundle.restrictScalars 𝕜 𝕜' F' (fun x ↦ (p x).range)
++  let _ := rangeContMDiffVectorBundle hp hidem hF'
++  dsimp only
++  have h := contMDiff_range_inclusion hp hidem hF'
++  exact (contMDiff_hom_bundle_iff _).2 (Bundle.Trivial.contMDiff_mk_iff.2 ⟨h.fst, h.snd⟩)
++
++/-- A differentiable section of a `C^n` range bundle is differentiable in the ambient space
++when `n ≠ 0`. -/
++theorem mdifferentiableAt_coe_range
++    (hp : ContMDiff I 𝓘(𝕜, F →L[𝕜'] F) n p) (hidem : ∀ x, IsIdempotentElem (p x))
++    (hF' : ∀ x, Nonempty (F' ≃L[𝕜'] (p x).range)) (hn : n ≠ 0)
++    {s : Π x, (p x).range} {x : B} :
++    let _ := rangeFiberBundle hp.continuous hidem hF'
++    let _ := rangeVectorBundle hp.continuous hidem hF'
++    let _ := VectorBundle.restrictScalars 𝕜 𝕜' F' (fun x ↦ (p x).range)
++    MDifferentiableAt I (I.prod 𝓘(𝕜, F'))
++      (fun y ↦ TotalSpace.mk' F' (E := fun x ↦ (p x).range) y (s y)) x →
++      MDifferentiableAt I 𝓘(𝕜, F) (fun y ↦ (s y : F)) x := by
++  let _ := rangeFiberBundle hp.continuous hidem hF'
++  let _ := rangeVectorBundle hp.continuous hidem hF'
++  let _ := VectorBundle.restrictScalars 𝕜 𝕜' F' (fun x ↦ (p x).range)
++  let _ := rangeContMDiffVectorBundle hp hidem hF'
++  dsimp only
++  intro hs
++  exact (((contMDiff_range_inclusion hp hidem hF').mdifferentiable hn
++    ⟨x, s x⟩).comp x hs).snd
++
++/-- The projection of the trivial bundle onto the range bundle is `C^n`. -/
++theorem contMDiff_rangeRetraction [CompleteSpace 𝕜] [FiniteDimensional 𝕜 F]
++    (hp : ContMDiff I 𝓘(𝕜, F →L[𝕜'] F) n p) (hidem : ∀ x, IsIdempotentElem (p x))
++    (hF' : ∀ x, Nonempty (F' ≃L[𝕜'] (p x).range)) :
++    let _ := rangeFiberBundle hp.continuous hidem hF'
++    let _ := rangeVectorBundle hp.continuous hidem hF'
++    let _ := VectorBundle.restrictScalars 𝕜 𝕜' F' (fun x ↦ (p x).range)
++    ContMDiff I (I.prod 𝓘(𝕜, F →L[𝕜] F')) n fun x ↦ TotalSpace.mk' (F →L[𝕜] F')
++      (E := fun x ↦ Bundle.Trivial B F x →L[𝕜] (p x).range) x (rangeRetraction 𝕜 p x) := by
++  let _ := rangeFiberBundle hp.continuous hidem hF'
++  let _ := rangeVectorBundle hp.continuous hidem hF'
++  let _ := VectorBundle.restrictScalars 𝕜 𝕜' F' (fun x ↦ (p x).range)
++  let _ := rangeContMDiffVectorBundle hp hidem hF'
++  dsimp only
++  exact (contMDiff_hom_bundle_iff _).2
++    ((contMDiff_range_projection hp hidem hF').comp
++      ((Bundle.contMDiff_proj _).prodMk Bundle.Trivial.contMDiff_snd))
++
++end
++
++end TauCeti
++
++namespace TauCeti
++
++noncomputable section
++
++section Metric
++
++variable {𝕜' : Type*} [NontriviallyNormedField 𝕜'] [NormedAlgebra ℝ 𝕜']
++  {EB : Type*} [NormedAddCommGroup EB] [NormedSpace ℝ EB]
++  {HB : Type*} [TopologicalSpace HB] {I : ModelWithCorners ℝ EB HB}
++  {B : Type*} [TopologicalSpace B] [ChartedSpace HB B]
++  {F : Type*} [NormedAddCommGroup F] [InnerProductSpace ℝ F] [NormedSpace 𝕜' F]
++  [IsScalarTower ℝ 𝕜' F] [CompleteSpace F] {n : ℕ∞ω} {p : B → F →L[𝕜'] F}
++  {F' : Type*} [NormedAddCommGroup F'] [NormedSpace ℝ F'] [NormedSpace 𝕜' F']
++  [IsScalarTower ℝ 𝕜' F'] [FiniteDimensional ℝ F']
++
++variable (p) in
++/-- The real inner product that the range of `p x` inherits from the ambient space. -/
++abbrev rangeInnerProductSpace (x : B) : InnerProductSpace ℝ (p x).range :=
++  inferInstanceAs (InnerProductSpace ℝ ((p x).range.restrictScalars ℝ))
++
++/-- The metric that the range bundle inherits from the ambient space is smooth. -/
++theorem isContMDiffRiemannianBundle_range
++    (hp : ContMDiff I 𝓘(ℝ, F →L[𝕜'] F) n p) (hidem : ∀ x, IsIdempotentElem (p x))
++    (hF' : ∀ x, Nonempty (F' ≃L[𝕜'] (p x).range)) :
++    let _ := rangeFiberBundle hp.continuous hidem hF'
++    let _ := rangeVectorBundle hp.continuous hidem hF'
++    let _ := VectorBundle.restrictScalars ℝ 𝕜' F' (fun x ↦ (p x).range)
++    let _ := rangeInnerProductSpace p
++    IsContMDiffRiemannianBundle I n F' (fun x ↦ (p x).range) := by
++  let _ := rangeFiberBundle hp.continuous hidem hF'
++  let _ := rangeVectorBundle hp.continuous hidem hF'
++  let _ := VectorBundle.restrictScalars ℝ 𝕜' F' (fun x ↦ (p x).range)
++  let _ := rangeContMDiffVectorBundle hp hidem hF'
++  let _ := rangeInnerProductSpace p
++  dsimp only
++  exact ⟨⟨fun x ↦ innerSL ℝ, fun x ↦ Manifold.contMDiffAt_bilinearField_of_apply₂ fun U W hU hW ↦
++    (contDiff_inner (𝕜 := ℝ)).comp_contMDiffAt
++      (((contMDiffAt_range_section_iff hp hidem hF').1 hU).prodMk_space
++        ((contMDiffAt_range_section_iff hp hidem hF').1 hW)), fun _ _ _ ↦ rfl⟩⟩
++
++end Metric
++
++end
++
+ end TauCeti
