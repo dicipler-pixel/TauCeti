@@ -1,0 +1,160 @@
+name: dec27-claimed-repairs
+on:
+  push:
+    branches: [verify/dec27-claimed-repairs]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: dec27-claimed-repairs-${{ github.sha }}
+  cancel-in-progress: false
+jobs:
+  replay:
+    runs-on: ubuntu-latest
+    timeout-minutes: 170
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - pr: '70360'
+            source: TauCetiProject/TauCeti
+            rev: f4d86a5ada6bf2f8ccef9ea25041e6aafa12a58b
+            base: f4d86a5ada6bf2f8ccef9ea25041e6aafa12a58b
+          - pr: '70370'
+            source: TauCetiProject/TauCeti
+            rev: f4d86a5ada6bf2f8ccef9ea25041e6aafa12a58b
+            base: f4d86a5ada6bf2f8ccef9ea25041e6aafa12a58b
+          - pr: '70691'
+            source: dicipler-pixel/TauCeti
+            rev: 906cd0de6debe9446112257a48aecd7e20c50055
+            base: a31b7cbf0fdf6b09aec33aa02e503d4375e3b711
+    name: Verify PR ${{ matrix.pr }}
+    env:
+      PR: ${{ matrix.pr }}
+      SOURCE: ${{ matrix.source }}
+      REV: ${{ matrix.rev }}
+      BASE: ${{ matrix.base }}
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          sparse-checkout: .verification/dec27
+      - name: Check exact verification inputs
+        run: |
+          cd "$GITHUB_WORKSPACE/.verification/dec27"
+          sha256sum -c SHA256SUMS
+      - name: Runner disk (ephemeral GitHub-hosted runner only)
+        run: |
+          sudo rm -rf /usr/local/lib/android /usr/share/dotnet /opt/ghc /usr/local/.ghcup || true
+          sudo rm -rf /opt/hostedtoolcache/CodeQL /opt/hostedtoolcache/go /opt/hostedtoolcache/Java* /usr/share/swift /usr/local/share/powershell /usr/share/chromium /usr/lib/jvm /opt/microsoft /opt/google || true
+          sudo docker system prune -af >/dev/null 2>&1 || true
+          nproc; free -g; df -h /
+      - name: Install Lean and pinned source
+        run: |
+          set -euo pipefail
+          curl -sSfL https://raw.githubusercontent.com/leanprover/elan/master/elan-init.sh -o "$RUNNER_TEMP/elan-init.sh"
+          sh "$RUNNER_TEMP/elan-init.sh" -y --default-toolchain none
+          echo "$HOME/.elan/bin" >> "$GITHUB_PATH"
+          echo "$HOME/.local/bin" >> "$GITHUB_PATH"
+          pipx install uv
+          mkdir "$RUNNER_TEMP/tc"
+          cd "$RUNNER_TEMP/tc"
+          git init -q
+          git remote add origin "https://github.com/$SOURCE.git"
+          git fetch -q --no-tags --depth=100 --filter=blob:none origin "$REV"
+          git checkout -q --detach FETCH_HEAD
+          test "$(git rev-parse HEAD)" = "$REV"
+          if ! git cat-file -e "$BASE^{commit}"; then
+            git fetch -q --no-tags --depth=1 --filter=blob:none https://github.com/TauCetiProject/TauCeti.git "$BASE"
+          fi
+          git cat-file -e "$BASE^{commit}"
+          git rev-parse HEAD
+          test "$(cat lean-toolchain)" = leanprover/lean4:v4.38.0-rc2
+          cat lean-toolchain
+          grep -F 3b556f815b813d7d43e156c4ffc2c07abb413ce0 lake-manifest.json
+      - name: Mathlib cache
+        run: |
+          cd "$RUNNER_TEMP/tc"
+          lake exe cache get
+          rm -rf "$HOME/.cache/mathlib"
+          df -h /
+      - name: Tau Ceti cache
+        run: |
+          cd "$RUNNER_TEMP/tc"
+          bash scripts/lake-cache-get.sh .
+          df -h /
+      - name: Apply only this candidate
+        run: |
+          set -euo pipefail
+          d="$GITHUB_WORKSPACE/.verification/dec27/$PR"
+          cd "$RUNNER_TEMP/tc"
+          test -z "$(git status --porcelain)"
+          if [[ "$PR" == 70691 ]]; then
+            git apply --check "$d/repair-70691-round3.patch"
+            git apply "$d/repair-70691-round3.patch"
+            cp "$d/modules-files.txt" "$RUNNER_TEMP/modules-files.txt"
+          else
+            mkdir -p "$RUNNER_TEMP/overlay"
+            cp -r "$d/TauCeti" "$RUNNER_TEMP/overlay/"
+            (cd "$RUNNER_TEMP/overlay" && find TauCeti -name '*.lean' | sort) > "$RUNNER_TEMP/modules-files.txt"
+            cp -rv "$RUNNER_TEMP/overlay/TauCeti" .
+          fi
+          git add -N TauCeti
+          git diff --check
+          sed 's/\.lean$//; s|/|.|g' "$RUNNER_TEMP/modules-files.txt" > "$RUNNER_TEMP/modules.txt"
+          cat "$RUNNER_TEMP/modules.txt"
+      - name: Build selected Lean modules
+        id: build
+        run: |
+          set -euo pipefail
+          cd "$RUNNER_TEMP/tc"
+          mapfile -t modules < "$RUNNER_TEMP/modules.txt"
+          lake build "${modules[@]}" | tee "$RUNNER_TEMP/build.log"
+          while IFS= read -r f; do
+            if grep -F "warning: $f" "$RUNNER_TEMP/build.log"; then
+              echo "warning in $f"; exit 1
+            fi
+          done < "$RUNNER_TEMP/modules-files.txt"
+      - name: Check actual API and named axioms
+        run: |
+          set -euo pipefail
+          d="$GITHUB_WORKSPACE/.verification/dec27/$PR"
+          cd "$RUNNER_TEMP/tc"
+          if [[ "$PR" == 70691 ]]; then
+            lake env lean "$d/Probe.lean" | tee "$RUNNER_TEMP/axioms.log"
+          else
+            { sed 's/^/import /' "$RUNNER_TEMP/modules.txt"; cat "$d/Axioms.txt"; } > OurAxioms.lean
+            lake env lean OurAxioms.lean | tee "$RUNNER_TEMP/axioms.log"
+            rm -f OurAxioms.lean
+          fi
+      - name: Install Tau Ceti tools
+        run: |
+          uv tool install git+https://github.com/TauCetiProject/TauCetiTools@main
+      - name: Native gate sources
+        run: cd "$RUNNER_TEMP/tc" && tauceti-tools script local_checks.py sources --base "$BASE"
+      - name: Native gate axioms
+        run: cd "$RUNNER_TEMP/tc" && tauceti-tools script local_checks.py axioms --base "$BASE"
+      - name: Native gate module system
+        run: cd "$RUNNER_TEMP/tc" && tauceti-tools script local_checks.py module-system --scoped --modules "$RUNNER_TEMP/modules.txt"
+      - name: Native gate style
+        run: cd "$RUNNER_TEMP/tc" && tauceti-tools script local_checks.py style --base "$BASE"
+      - name: Native gate dot notation
+        run: cd "$RUNNER_TEMP/tc" && tauceti-tools script local_checks.py dot-notation --base "$BASE"
+      - name: Native gate environment
+        run: cd "$RUNNER_TEMP/tc" && tauceti-tools script local_checks.py environment --base "$BASE"
+      - name: Native gate shim expiry
+        run: cd "$RUNNER_TEMP/tc" && tauceti-tools script local_checks.py shim-expiry --base "$BASE"
+      - name: Save available verification logs
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: verification-${{ matrix.pr }}
+          path: |
+            ${{ runner.temp }}/build.log
+            ${{ runner.temp }}/axioms.log
+            ${{ runner.temp }}/modules.txt
+          if-no-files-found: ignore
+          retention-days: 7
