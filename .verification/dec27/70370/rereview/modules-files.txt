@@ -1,0 +1,2 @@
+TauCeti/Geometry/Manifold/Instances/ComplexProjectiveSpace/Hopf/Connection.lean
+TauCeti/Geometry/Manifold/Instances/ComplexProjectiveSpace/Hopf/Principal.lean

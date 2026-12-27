@@ -16,9 +16,17 @@ jobs:
       fail-fast: false
       matrix:
         include:
+          - pr: '70360'
+            source: dicipler-pixel/TauCeti
+            rev: 7fcdeb2df7e5239d8d64f88db16330491643c765
+            base: f4d86a5ada6bf2f8ccef9ea25041e6aafa12a58b
+          - pr: '70370'
+            source: dicipler-pixel/TauCeti
+            rev: 4489a2a67dc6add30d82a8496b52bdeba5209c81
+            base: f4d86a5ada6bf2f8ccef9ea25041e6aafa12a58b
           - pr: '70691'
             source: dicipler-pixel/TauCeti
-            rev: 906cd0de6debe9446112257a48aecd7e20c50055
+            rev: db9f4f3cfe96e51ae0e1823f8144ce84281b05df
             base: a31b7cbf0fdf6b09aec33aa02e503d4375e3b711
     name: Verify PR ${{ matrix.pr }}
     env:
@@ -86,16 +94,9 @@ jobs:
           d="$GITHUB_WORKSPACE/.verification/dec27/$PR"
           cd "$RUNNER_TEMP/tc"
           test -z "$(git status --porcelain)"
-          if [[ "$PR" == 70691 ]]; then
-            git apply --check "$d/repair-70691-round7.patch"
-            git apply "$d/repair-70691-round7.patch"
-            cp "$d/modules-files.txt" "$RUNNER_TEMP/modules-files.txt"
-          else
-            mkdir -p "$RUNNER_TEMP/overlay"
-            cp -r "$d/TauCeti" "$RUNNER_TEMP/overlay/"
-            (cd "$RUNNER_TEMP/overlay" && find TauCeti -name '*.lean' | sort) > "$RUNNER_TEMP/modules-files.txt"
-            cp -rv "$RUNNER_TEMP/overlay/TauCeti" .
-          fi
+          git apply --check "$d/rereview/repair.patch"
+          git apply "$d/rereview/repair.patch"
+          cp "$d/rereview/modules-files.txt" "$RUNNER_TEMP/modules-files.txt"
           git add -N TauCeti
           git diff --check
           sed 's/\.lean$//; s|/|.|g' "$RUNNER_TEMP/modules-files.txt" > "$RUNNER_TEMP/modules.txt"

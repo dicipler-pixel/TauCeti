@@ -1,0 +1,235 @@
+diff --git a/TauCeti/Analysis/Normed/Module/Normalize.lean b/TauCeti/Analysis/Normed/Module/Normalize.lean
+index f30a74e..689a01e 100644
+--- a/TauCeti/Analysis/Normed/Module/Normalize.lean
++++ b/TauCeti/Analysis/Normed/Module/Normalize.lean
+@@ -94,15 +94,12 @@ theorem _root_.NormedSpace.inv_norm_smul_eq_normalize_smul {𝕜 : Type*}
+     [NormedField 𝕜] [NormedAlgebra ℝ 𝕜] [NormedSpace 𝕜 E]
+     [IsScalarTower ℝ 𝕜 E] {p q : E} {c : ℝ} {w : 𝕜} (hc : 0 < c)
+     (h : c • q = w • p) : ‖q‖⁻¹ • q = NormedSpace.normalize w • ‖p‖⁻¹ • p := by
+-  have hn : c * ‖q‖ = ‖w‖ * ‖p‖ := by
+-    have h' := congrArg norm h
+-    rwa [norm_smul, norm_smul, Real.norm_of_nonneg hc.le] at h'
+-  have hq : q = c⁻¹ • w • p := by rw [← h, smul_smul, inv_mul_cancel₀ hc.ne', one_smul]
+-  have hq' : ‖q‖⁻¹ * c⁻¹ = ‖w‖⁻¹ * ‖p‖⁻¹ := by rw [← mul_inv, ← mul_inv, mul_comm ‖q‖, hn]
+-  calc ‖q‖⁻¹ • q = ‖q‖⁻¹ • c⁻¹ • w • p := congrArg (‖q‖⁻¹ • ·) hq
+-    _ = (‖w‖⁻¹ * ‖p‖⁻¹) • w • p := by rw [smul_smul, hq']
++  have h' := congrArg NormedSpace.normalize h
++  rw [NormedSpace.normalize_smul_of_pos hc] at h'
++  calc ‖q‖⁻¹ • q = NormedSpace.normalize (w • p) := h'
+     _ = NormedSpace.normalize w • ‖p‖⁻¹ • p := by
+-      rw [NormedSpace.normalize, smul_assoc, smul_comm w ‖p‖⁻¹, smul_smul]
++      rw [NormedSpace.normalize (w • p), norm_smul, mul_inv, mul_smul,
++        smul_comm ‖p‖⁻¹ w, NormedSpace.normalize w, smul_assoc]
+ 
+ open Classical in
+ /-- Normalization has norm zero at zero and norm one at every nonzero vector. -/
+diff --git a/TauCeti/Geometry/Manifold/Instances/Sphere/PauliLine/Basic.lean b/TauCeti/Geometry/Manifold/Instances/Sphere/PauliLine/Basic.lean
+index fc84d92..00d0813 100644
+--- a/TauCeti/Geometry/Manifold/Instances/Sphere/PauliLine/Basic.lean
++++ b/TauCeti/Geometry/Manifold/Instances/Sphere/PauliLine/Basic.lean
+@@ -10,11 +10,13 @@ public import TauCeti.Analysis.Normed.Module.Ball.IntUnitsAction
+ public import TauCeti.Geometry.Manifold.Instances.Sphere.Hopf
+ public import TauCeti.Geometry.Manifold.VectorBundle.CovariantDerivative.Curvature.HermitianLine
+ public import TauCeti.Geometry.Manifold.VectorBundle.CovariantDerivative.IdempotentRange
++import TauCeti.Algebra.Ring.Int.Units
+ import TauCeti.Analysis.Complex.Inner
+ import TauCeti.Analysis.InnerProductSpace.Complex.Basic
+ import TauCeti.Analysis.InnerProductSpace.PiL2
+ import TauCeti.Geometry.Manifold.MFDeriv.NormedSpace
+ import TauCeti.Geometry.Manifold.VectorBundle.Hom.Basic
++import TauCeti.RingTheory.Idempotents.SquareRootOne
+ 
+ /-!
+ # The Pauli eigenlines over the two-sphere
+@@ -93,9 +95,6 @@ theorem pauliCLM_hopfMap (z : S³) (w : ℂ²) :
+ 
+ /-! ### The spectral projections -/
+ 
+-private theorem sign_mul_sign (ε : ℤˣ) : ((ε : ℤ) : ℝ) * ((ε : ℤ) : ℝ) = 1 := by
+-  exact_mod_cast Int.units_coe_mul_self ε
+-
+ /-- The projection `P_ε(x) = (1 + ε x ⬝ σ) / 2` onto the `ε`-eigenspace of `x ⬝ σ`. -/
+ def pauliProjection (ε : ℤˣ) (x : S²) : ℂ² →L[ℂ] ℂ² :=
+   (2⁻¹ : ℝ) • (ContinuousLinearMap.id ℂ ℂ² + ((ε : ℤ) : ℝ) • pauliCLM x)
+@@ -105,20 +104,26 @@ theorem pauliProjection_apply (ε : ℤˣ) (x : S²) (w : ℂ²) :
+     pauliProjection ε x w = (2⁻¹ : ℝ) • (w + ((ε : ℤ) : ℝ) • pauliCLM x w) := by
+   simp [pauliProjection]
+ 
+-/-- `P_ε(x)` is a projection, on vectors. -/
+-@[simp]
+-theorem pauliProjection_apply_apply (ε : ℤˣ) (x : S²) (w : ℂ²) :
+-    pauliProjection ε x (pauliProjection ε x w) = pauliProjection ε x w := by
+-  simp only [pauliProjection_apply, map_add, ContinuousLinearMap.map_smul_of_tower,
+-    pauliCLM_self_apply, smul_add, smul_smul]
+-  match_scalars
+-  · linear_combination (4⁻¹ : ℝ) * sign_mul_sign ε
+-  · ring
++private theorem pauliProjection_eq_halfOneAdd (ε : ℤˣ) (x : S²) :
++    letI := invertibleOfNonzero (two_ne_zero : (2 : ℝ) ≠ 0)
++    pauliProjection ε x = halfOneAdd ℝ (((ε : ℤ) : ℝ) • pauliCLM x) := by
++  let := invertibleOfNonzero (two_ne_zero : (2 : ℝ) ≠ 0)
++  rw [pauliProjection, halfOneAdd_def, invOf_eq_inv, ContinuousLinearMap.one_def]
+ 
+ /-- `P_ε(x)` is idempotent. -/
+ theorem isIdempotentElem_pauliProjection (ε : ℤˣ) (x : S²) :
+-    IsIdempotentElem (pauliProjection ε x) :=
+-  ContinuousLinearMap.ext fun w ↦ pauliProjection_apply_apply ε x w
++    IsIdempotentElem (pauliProjection ε x) := by
++  let := invertibleOfNonzero (two_ne_zero : (2 : ℝ) ≠ 0)
++  rw [pauliProjection_eq_halfOneAdd]
++  apply isIdempotentElem_halfOneAdd ℝ
++  rw [smul_mul_smul_comm, Int.cast_units_mul_self, one_smul]
++  exact ContinuousLinearMap.ext fun w ↦ pauliCLM_self_apply x w
++
++/-- `P_ε(x)` is a projection, on vectors. -/
++@[simp]
++theorem pauliProjection_apply_apply (ε : ℤˣ) (x : S²) (w : ℂ²) :
++    pauliProjection ε x (pauliProjection ε x w) = pauliProjection ε x w :=
++  congrArg (fun f : ℂ² →L[ℂ] ℂ² ↦ f w) (isIdempotentElem_pauliProjection ε x).eq
+ 
+ /-- The projections `P_ε(x)` are self-adjoint. -/
+ theorem inner_pauliProjection (ε : ℤˣ) (x : S²) (v w : ℂ²) :
+@@ -129,16 +134,14 @@ theorem inner_pauliProjection (ε : ℤˣ) (x : S²) (v w : ℂ²) :
+ /-- `P_ε(x) w = w` exactly when `(x ⬝ σ) w = ε w`. -/
+ theorem pauliProjection_eq_iff {ε : ℤˣ} {x : S²} {w : ℂ²} :
+     pauliProjection ε x w = w ↔ pauliCLM x w = ((ε : ℤ) : ℝ) • w := by
+-  rw [pauliProjection_apply]
+-  refine ⟨fun hw ↦ ?_, fun h ↦ ?_⟩
+-  · have h : ((ε : ℤ) : ℝ) • pauliCLM x w = w := by
+-      have h2 := congrArg (fun t ↦ (2 : ℝ) • t - w) hw
+-      simpa [smul_smul, two_smul] using h2
+-    calc pauliCLM x w = (((ε : ℤ) : ℝ) * ((ε : ℤ) : ℝ)) • pauliCLM x w := by
+-          rw [sign_mul_sign, one_smul]
++  let := invertibleOfNonzero (two_ne_zero : (2 : ℝ) ≠ 0)
++  rw [pauliProjection_eq_halfOneAdd, ← ContinuousLinearMap.smul_def, halfOneAdd_smul_eq_self_iff,
++    ContinuousLinearMap.smul_def, _root_.smul_apply]
++  refine ⟨fun h ↦ ?_, fun h ↦ ?_⟩
++  · calc pauliCLM x w = (((ε : ℤ) : ℝ) * ((ε : ℤ) : ℝ)) • pauliCLM x w := by
++          rw [Int.cast_units_mul_self, one_smul]
+       _ = ((ε : ℤ) : ℝ) • w := by rw [mul_smul, h]
+-  · rw [h, smul_smul, sign_mul_sign, one_smul, ← two_smul ℝ w, smul_smul,
+-      inv_mul_cancel₀ two_ne_zero, one_smul]
++  · rw [h, smul_smul, Int.cast_units_mul_self, one_smul]
+ 
+ /-- The range of `P_ε(x)` is the `ε`-eigenspace of `x ⬝ σ`. -/
+ theorem mem_range_pauliProjection_iff {ε : ℤˣ} {x : S²} {w : ℂ²} :
+diff --git a/TauCeti/Geometry/Manifold/Instances/Sphere/PauliLine/Curvature.lean b/TauCeti/Geometry/Manifold/Instances/Sphere/PauliLine/Curvature.lean
+index 8885383..cdb2b4e 100644
+--- a/TauCeti/Geometry/Manifold/Instances/Sphere/PauliLine/Curvature.lean
++++ b/TauCeti/Geometry/Manifold/Instances/Sphere/PauliLine/Curvature.lean
+@@ -7,6 +7,8 @@ module
+ 
+ public import TauCeti.Geometry.Manifold.Instances.Sphere.PauliLine.Basic
+ public import TauCeti.Geometry.Symplectic.Coadjoint.Sphere
++import TauCeti.Algebra.Ring.Int.Units
++import TauCeti.Analysis.Matrix.EuclideanLin
+ import TauCeti.Geometry.Manifold.VectorBundle.CovariantDerivative.Curvature.Summand
+ import TauCeti.Geometry.Manifold.VectorBundle.CovariantDerivative.Curvature.Trivial
+ import TauCeti.Geometry.Manifold.VectorBundle.Trivial
+@@ -94,9 +96,19 @@ theorem curvatureTensor_pauliConnection (ε : ℤˣ) (x : S²) (u v : TangentSpa
+       (SmoothBundleForm.eval₂ sphereAreaForm x u v * ((ε : ℤ) : ℝ)) • (a : ℂ²) := by
+     rw [cross_mvfderiv_coe_sphere, toLp_smul, toLp_ofLp, map_smul, _root_.smul_apply,
+       pauliProjection_eq_iff.1 (pauliProjection_coe a), smul_smul]
+-  have hcross' : pauliCLM (toLp 2 (ofLp (dι x v) ⨯₃ ofLp (dι x u))) (a : ℂ²) =
+-      -(SmoothBundleForm.eval₂ sphereAreaForm x u v * ((ε : ℤ) : ℝ)) • (a : ℂ²) := by
+-    rw [← cross_anticomm, toLp_neg, map_neg, _root_.neg_apply, hcross, neg_smul]
++  have hcomm :
++      pauliCLM (dι x u) (pauliCLM (dι x v) (a : ℂ²)) -
++        pauliCLM (dι x v) (pauliCLM (dι x u) (a : ℂ²)) =
++      (2 * I) • pauliCLM (toLp 2 (ofLp (dι x u) ⨯₃ ofLp (dι x v))) (a : ℂ²) := by
++    simp only [pauliCLM_apply, ofLp_toLp]
++    simpa only [map_sub, map_mul, map_smul, _root_.sub_apply, mul_apply_eq_comp,
++      _root_.smul_apply] using
++      congrArg (fun m : Matrix (Fin 2) (Fin 2) ℂ ↦
++        Matrix.toEuclideanCLM (n := Fin 2) (𝕜 := ℂ) m (a : ℂ²))
++        (pauli_mul_sub_mul_pauli (ofLp (dι x u)) (ofLp (dι x v)))
++  have htwo (w : ℂ²) : (2 * I) • w = (2 : ℝ) • I • w := by
++    calc (2 * I) • w = (2 : ℂ) • I • w := mul_smul _ _ _
++      _ = (2 : ℝ) • I • w := Complex.coe_smul 2 (I • w)
+   rw [CovariantDerivative.curvatureTensor_trivial, LinearMap.zero_apply, LinearMap.zero_apply,
+     LinearMap.zero_apply, zero_add, hom_pauliProjection_apply, hom_pauliProjection_apply,
+     hom_pauliProjection_apply, hom_pauliProjection_apply, rangeInclusion_apply]
+@@ -108,10 +120,8 @@ theorem curvatureTensor_pauliConnection (ε : ℤˣ) (x : S²) (u v : TangentSpa
+         pauliCLM (dι x u) (a : ℂ²)) =
+       (((ε : ℤ) : ℝ) / 2 * SmoothBundleForm.eval₂ sphereAreaForm x u v) • I • (a : ℂ²) := by
+     rw [ContinuousLinearMap.map_smul_of_tower, ContinuousLinearMap.map_smul_of_tower,
+-      pauliCLM_apply_apply, pauliCLM_apply_apply, hcross, hcross',
+-      dotProduct_comm (ofLp (dι x v)), smul_comm I, smul_comm I, ← smul_sub, ← smul_sub,
+-      add_sub_add_left_eq_sub, ← sub_smul, smul_smul, smul_smul]
+-    have hsq : ((ε : ℤ) : ℝ) * ((ε : ℤ) : ℝ) = 1 := by exact_mod_cast Int.units_coe_mul_self ε
++      smul_smul, smul_smul, ← smul_sub, hcomm, hcross, htwo, smul_comm I, smul_smul, smul_smul]
++    have hsq := Int.cast_units_mul_self (R := ℝ) ε
+     refine congrArg (fun r : ℝ ↦ r • I • (a : ℂ²)) ?_
+     linear_combination (((ε : ℤ) : ℝ) / 2 * SmoothBundleForm.eval₂ sphereAreaForm x u v) * hsq
+   refine (congrArg (pauliProjection ε x) key).trans ?_
+@@ -174,8 +184,7 @@ theorem I_mul_trace_pauli_commutator (ε : ℤˣ) (x : S²) (u v : TangentSpace
+         (((ε : ℤ) : ℂ) / 2) • pauli (ofLp (dι x v)) *
+           (((ε : ℤ) : ℂ) / 2) • pauli (ofLp (dι x u)))) =
+       -((pauliCurvatureForm ε x ![u, v] : ℝ) : ℂ) := by
+-  have hsq : ((ε : ℤ) : ℂ) * ((ε : ℤ) : ℂ) = 1 := by
+-    exact_mod_cast Int.units_coe_mul_self ε
++  have hsq := Int.cast_units_mul_self (R := ℂ) ε
+   have hc : (((ε : ℤ) : ℂ) / 2) • pauli (ofLp (dι x u)) *
+         (((ε : ℤ) : ℂ) / 2) • pauli (ofLp (dι x v)) -
+       (((ε : ℤ) : ℂ) / 2) • pauli (ofLp (dι x v)) *
+diff --git a/TauCeti/Geometry/Manifold/Instances/Sphere/PauliLine/Section.lean b/TauCeti/Geometry/Manifold/Instances/Sphere/PauliLine/Section.lean
+index e7276dc..bf2e718 100644
+--- a/TauCeti/Geometry/Manifold/Instances/Sphere/PauliLine/Section.lean
++++ b/TauCeti/Geometry/Manifold/Instances/Sphere/PauliLine/Section.lean
+@@ -8,6 +8,7 @@ module
+ public import TauCeti.Geometry.Manifold.Instances.Sphere.PauliLine.Basic
+ public import TauCeti.Topology.ComplexProjectiveSpace.Hopf.Basic
+ import Mathlib.Analysis.InnerProductSpace.Calculus
++import TauCeti.Algebra.Ring.Int.Units
+ import TauCeti.Analysis.InnerProductSpace.Complex.Basic
+ import TauCeti.Analysis.InnerProductSpace.Normalize
+ import TauCeti.Analysis.InnerProductSpace.PiL2
+@@ -182,8 +183,8 @@ theorem coe_pauliSection (ε : ℤˣ) (k : Fin 2) (x : S²) :
+ /-- The section `s_k` has length one where `P_ε e_k` does not vanish. -/
+ theorem norm_pauliSection {ε : ℤˣ} {k : Fin 2} {x : S²}
+     (h : pauliProjection ε x (EuclideanSpace.single k 1) ≠ 0) : ‖pauliSection ε k x‖ = 1 := by
+-  rw [← Submodule.norm_coe, coe_pauliSection, norm_smul, norm_inv, norm_norm,
+-    inv_mul_cancel₀ (norm_ne_zero_iff.2 h)]
++  rw [← Submodule.norm_coe, coe_pauliSection]
++  exact NormedSpace.norm_normalize h
+ 
+ private theorem contMDiffAt_coe_pauliSection {ε : ℤˣ} {k : Fin 2} {x : S²}
+     (h : pauliProjection ε x (EuclideanSpace.single k 1) ≠ 0) :
+@@ -217,7 +218,7 @@ private theorem smul_pauliProjection_single_one (ε : ℤˣ) (x : S²) :
+     (1 + ((ε : ℤ) : ℝ) * (x : ℝ³) 2) • pauliProjection ε x (EuclideanSpace.single 1 1) =
+       (((ε : ℤ) : ℂ) * ((x : ℝ³) 0 - (x : ℝ³) 1 * I)) •
+         pauliProjection ε x (EuclideanSpace.single 0 1) := by
+-  have hε : ((ε : ℤ) : ℂ) * ((ε : ℤ) : ℂ) = 1 := by exact_mod_cast Int.units_coe_mul_self ε
++  have hε := Int.cast_units_mul_self (R := ℂ) ε
+   have hx : ((x : ℝ³) 0 : ℂ) * (x : ℝ³) 0 + ((x : ℝ³) 1 : ℂ) * (x : ℝ³) 1 +
+       ((x : ℝ³) 2 : ℂ) * (x : ℝ³) 2 = 1 := by
+     have h := EuclideanSpace.dotProduct_ofLp_self_eq_one_of_mem_sphere x.property
+@@ -271,10 +272,11 @@ theorem pauliPhaseForm_apply (ε : ℤˣ) (s : Π x, PauliLine ε x) (x : S²)
+     (v : TangentSpace (𝓡 2) x) :
+     pauliPhaseForm ε s x v =
+       (⟪(s x : ℂ²), mvfderiv (𝓡 2) (fun y ↦ (s y : ℂ²)) x v⟫_ℂ).im := by
+-  rw [pauliPhaseForm, CovariantDerivative.phaseForm_apply, real_inner_pauliLine,
+-    coe_pauliComplexStructure_apply, coe_pauliConnection_apply, inner_real_eq_re_inner ℂ,
+-    ← inner_pauliProjection, map_smul, pauliProjection_coe,
+-    im_inner_eq_real_inner_I_smul, inner_real_eq_re_inner ℂ]
++  have hJ (y : S²) (ψ : PauliLine ε y) : pauliComplexStructure ε y ψ = I • ψ := by
++    apply Subtype.ext
++    rw [coe_pauliComplexStructure_apply, Submodule.coe_smul]
++  rw [pauliPhaseForm, CovariantDerivative.phaseForm_apply_eq_im_inner _ _ _ hJ,
++    Submodule.coe_inner, coe_pauliConnection_apply, ← inner_pauliProjection, pauliProjection_coe]
+ 
+ /-- **The connection in a unit section**: `∇ s_k = θ_k ⊗ i s_k`. -/
+ theorem pauliConnection_pauliSection {ε : ℤˣ} {k : Fin 2} {x : S²}
+@@ -411,8 +413,10 @@ theorem coe_pauliSection_hopfMap {z : S³} {k : Fin 2} {r : ℝ} (hr : 0 < r)
+   have hP : pauliProjection 1 (hopfMap z) (EuclideanSpace.single k 1) = r • (z : ℂ²) := by
+     rw [pauliProjection_eq_inner_smul (z := z) (one_smul ℤˣ (hopfMap z)).symm,
+       EuclideanSpace.inner_single_right, one_mul, hz, Complex.conj_ofReal, Complex.coe_smul]
+-  rw [coe_pauliSection, hP, norm_smul, norm_eq_of_mem_sphere, mul_one, Real.norm_of_nonneg hr.le,
+-    smul_smul, inv_mul_cancel₀ hr.ne', one_smul]
++  rw [coe_pauliSection, hP]
++  change NormedSpace.normalize (r • (z : ℂ²)) = z
++  rw [NormedSpace.normalize_smul_of_pos hr,
++    NormedSpace.normalize_eq_self_of_norm_eq_one (by rw [norm_eq_of_mem_sphere])]
+ 
+ /-- **The unit sections of the upper eigenline are the Hopf sections**: over the image in `S²` of a
+ point `b` of `CP¹`, the section `s_k` is `hopfSection k b`. -/
