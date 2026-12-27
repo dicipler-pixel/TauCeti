@@ -110,8 +110,8 @@ theorem isConnectionForm_hopfConnectionForm :
     have hx : (2 : ℝ) *
         ((mvfderiv (𝓡 1) (fun u : Circle ↦ (u : ℂ)) 1 ξ).im / 2) =
           circleGroupLieAlgebraEquiv ξ := by
-      rw [← imCircleLieAlgebra_apply_eq_circleGroupLieAlgebraEquiv, imCircleLieAlgebra_apply] <;>
-        ring
+      rw [← imCircleLieAlgebra_apply_eq_circleGroupLieAlgebraEquiv, imCircleLieAlgebra_apply]
+      ring
     -- The form coefficient and Lie algebra use definitionally equal model spaces. Compose the
     -- equalities as proof terms rather than asking calc to synthesize Trans between those types.
     exact (congrArg ι₁ hx).trans (circleGroupLieAlgebraEquiv.symm_apply_apply ξ)

@@ -9,3 +9,9 @@ This public branch is for verification only. It does not update existing pull re
 The three jobs replay independently. Candidate patches are unverified until CI reaches their actual Lean build and gates. No private research archive or credentials are included. No public PR actions or merges are automated.
 
 Mathematical direction: Jeromie Beasley. Lean development and review repairs assisted by SAIR Open Math, Claude, and Codex; use the attribution in the existing submission.
+
+## Verification history
+
+- Run [52139694788](https://github.com/dicipler-pixel/TauCeti/actions/runs/52139694788): initial candidate compiler diagnostics in all three jobs.
+- Run [52142529462](https://github.com/dicipler-pixel/TauCeti/actions/runs/52142529462), commit `8d4c7061c79bcaac71f197379c9647ffb5db9feb`: #70360 selected Lean modules built and five named axiom checks passed (standard axioms); native source-scope gate stopped with exit 75 due to shallow repository history. #70370 stopped at unnecessarySeqFocus linter at Connection.lean line 113. #70691 stopped at four exact compiler diagnostics in HermitianLine.lean line 153 and covariant-derivative IdempotentRange.lean lines 90, 107, 145. No gate pass is claimed for skipped tests.
+- Next verification iteration removes shallow fetches, verifies the exact base exists and is an ancestor, pins native tooling to the previously observed revision, and updates only the proof candidates addressed by those diagnostics. Full Lean builds and native gates remain required.

@@ -512,10 +512,10 @@ index 047e423..e7276dc 100644
      rw [inner_self_eq_norm_sq_to_K, Submodule.norm_coe, norm_pauliSection h₀]
      simp
 diff --git a/TauCeti/Geometry/Manifold/VectorBundle/CovariantDerivative/Curvature/HermitianLine.lean b/TauCeti/Geometry/Manifold/VectorBundle/CovariantDerivative/Curvature/HermitianLine.lean
-index 97872ce..30bbbe9 100644
+index 97872ce..c0c928f 100644
 --- a/TauCeti/Geometry/Manifold/VectorBundle/CovariantDerivative/Curvature/HermitianLine.lean
 +++ b/TauCeti/Geometry/Manifold/VectorBundle/CovariantDerivative/Curvature/HermitianLine.lean
-@@ -142,6 +142,19 @@ theorem inner_sq_add_inner_apply_sq_eq_norm_sq (hL : cov.IsHermitianLine J) {x :
+@@ -142,6 +142,20 @@ theorem inner_sq_add_inner_apply_sq_eq_norm_sq (hL : cov.IsHermitianLine J) {x :
    (orthonormal_self_apply_of_skew_of_sq_neg_id (hL.inner_apply_left x) (hL.apply_apply x)
      ha).inner_sq_add_inner_sq_eq_norm_sq (hL.finrank_fiber x) w
  
@@ -527,16 +527,17 @@ index 97872ce..30bbbe9 100644
 +  have h := (orthonormal_self_apply_of_skew_of_sq_neg_id (hL.inner_apply_left x)
 +    (hL.apply_apply x) hu₁.self_of_nhds).eq_inner_smul_add_inner_smul
 +      (hL.finrank_fiber x) (cov u x v)
-+  rw [real_inner_comm (u x) (cov u x v),
-+    hL.isMetricCompatible.inner_apply_self_eq_zero_of_eventually_norm_eq_one hu hu₁ v,
-+    zero_smul, zero_add, ← phaseForm_apply] at h
++  have hz : inner ℝ (u x) (cov u x v) = 0 := by
++    rw [real_inner_comm]
++    exact hL.isMetricCompatible.inner_apply_self_eq_zero_of_eventually_norm_eq_one hu hu₁ v
++  rw [hz, zero_smul, zero_add, ← phaseForm_apply] at h
 +  exact h
 +
  /-- **The phase form under a change of unit section.** Let `e` and `u` be sections of a
  Hermitian line, differentiable at `x`, with `e` of length one near `x` and `u` of length one at
  `x`. Write `u = z₀ e + z₁ J e` with `z₀ = ⟪e, u⟫` and `z₁ = ⟪J e, u⟫`. Then the phase forms differ
 diff --git a/TauCeti/Geometry/Manifold/VectorBundle/CovariantDerivative/IdempotentRange.lean b/TauCeti/Geometry/Manifold/VectorBundle/CovariantDerivative/IdempotentRange.lean
-index 72b8746..ea5dc75 100644
+index 72b8746..933f8ff 100644
 --- a/TauCeti/Geometry/Manifold/VectorBundle/CovariantDerivative/IdempotentRange.lean
 +++ b/TauCeti/Geometry/Manifold/VectorBundle/CovariantDerivative/IdempotentRange.lean
 @@ -8,32 +8,14 @@ module
@@ -586,7 +587,7 @@ index 72b8746..ea5dc75 100644
  
  variable {𝕜 𝕜' : Type*} [NontriviallyNormedField 𝕜] [NontriviallyNormedField 𝕜']
    [NormedAlgebra 𝕜 𝕜']
-@@ -53,251 +35,94 @@ variable {𝕜 𝕜' : Type*} [NontriviallyNormedField 𝕜] [NontriviallyNormed
+@@ -53,251 +35,95 @@ variable {𝕜 𝕜' : Type*} [NontriviallyNormedField 𝕜] [NontriviallyNormed
    {HB : Type*} [TopologicalSpace HB] {I : ModelWithCorners 𝕜 EB HB}
    {B : Type*} [TopologicalSpace B] [ChartedSpace HB B]
    {F : Type*} [NormedAddCommGroup F] [NormedSpace 𝕜 F] [NormedSpace 𝕜' F]
@@ -797,6 +798,7 @@ index 72b8746..ea5dc75 100644
 -  exact congrArg (fun L : TangentSpace I x →L[ℝ] F ↦ p x (L v))
 +    ((contMDiff_rangeInclusion hp hidem hF').mdifferentiable hn)
 +    (fun x a ↦ rangeRetraction_rangeInclusion 𝕜 (hidem x) a) s x v)).trans ?_
++  simp only [coe_rangeRetraction_apply, rangeInclusion_apply]
 +  exact congrArg (fun L : TangentSpace I x →L[𝕜] F ↦ p x (L v))
      (CovariantDerivative.trivial_apply (I := I) F (fun y ↦ (s y : F)) x)
  
@@ -823,7 +825,7 @@ index 72b8746..ea5dc75 100644
 -    (contMDiff_rangeRetraction hp hidem hF')
 -    (rangeRetraction_rangeInclusion hidem)
 +    (contMDiff_rangeInclusion hp hidem hF')
-+    ((contMDiff_rangeRetraction hp hidem hF').of_le le_add_self)
++    ((contMDiff_rangeRetraction hp hidem hF').of_le le_self_add)
 +    (fun x a ↦ rangeRetraction_rangeInclusion 𝕜 (hidem x) a)
  
  end Connection
@@ -874,7 +876,7 @@ index 72b8746..ea5dc75 100644
      (hF' : ∀ x, Nonempty (F' ≃L[𝕜'] (p x).range))
      (hsymm : ∀ x v w, ⟪p x v, w⟫_ℝ = ⟪v, p x w⟫_ℝ) :
      let _ := rangeFiberBundle hp.continuous hidem hF'
-@@ -306,18 +131,13 @@ theorem isMetricCompatible_rangeConnection
+@@ -306,22 +132,20 @@ theorem isMetricCompatible_rangeConnection
      let _ := rangeInnerProductSpace p
      let _ := rangeContMDiffVectorBundle hp hidem hF'
      let _ := isContMDiffRiemannianBundle_range hp hidem hF'
@@ -895,6 +897,13 @@ index 72b8746..ea5dc75 100644
    dsimp only
    rw [rangeConnection_eq_summand]
    refine CovariantDerivative.isMetricCompatible_trivial.summand _ _ fun x a b ↦ ?_
+   have h : p x (a : F) = a := ContinuousLinearMap.IsIdempotentElem.apply_coe_range (hidem x) a
++  rw [rangeInclusion_apply]
++  change ⟪(a : F), b⟫_ℝ = ⟪(a : F), (rangeRetraction ℝ p x b : F)⟫_ℝ
++  rw [coe_rangeRetraction_apply]
+   exact (congrArg (fun w : F ↦ ⟪w, b⟫_ℝ) h).symm.trans (hsymm x a b)
+ 
+ end Metric
 diff --git a/TauCeti/Geometry/Manifold/VectorBundle/CovariantDerivative/Trivial.lean b/TauCeti/Geometry/Manifold/VectorBundle/CovariantDerivative/Trivial.lean
 index 2404e75..fecfae0 100644
 --- a/TauCeti/Geometry/Manifold/VectorBundle/CovariantDerivative/Trivial.lean
