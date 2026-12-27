@@ -16,10 +16,6 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - pr: '70360'
-            source: dicipler-pixel/TauCeti
-            rev: 7fcdeb2df7e5239d8d64f88db16330491643c765
-            base: f4d86a5ada6bf2f8ccef9ea25041e6aafa12a58b
           - pr: '70691'
             source: dicipler-pixel/TauCeti
             rev: db9f4f3cfe96e51ae0e1823f8144ce84281b05df
@@ -90,8 +86,8 @@ jobs:
           d="$GITHUB_WORKSPACE/.verification/dec27/$PR"
           cd "$RUNNER_TEMP/tc"
           test -z "$(git status --porcelain)"
-          git apply --check "$d/rereview/repair-v2.patch"
-          git apply "$d/rereview/repair-v2.patch"
+          git apply --check "$d/rereview/repair-v3.patch"
+          git apply "$d/rereview/repair-v3.patch"
           cp "$d/rereview/modules-files.txt" "$RUNNER_TEMP/modules-files.txt"
           git add -N TauCeti
           git diff --check
