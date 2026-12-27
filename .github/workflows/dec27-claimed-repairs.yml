@@ -127,6 +127,26 @@ jobs:
       - name: Install Tau Ceti tools
         run: |
           uv tool install git+https://github.com/TauCetiProject/TauCetiTools@69f42168f5db321888d1a9e27229360f97829dcd
+      - name: Hydrate exact baseline objects for native reader
+        run: |
+          set -euo pipefail
+          cd "$RUNNER_TEMP/tc"
+          # Native ci_git.repository_reader borrows only objects, not promisor
+          # configuration. It explicitly disables lazy fetch. Materialize the
+          # exact base tree's missing blobs, without fetching unrelated history.
+          git ls-tree -r "$BASE" | awk '$2 == "blob" { print $3 }' | sort -u > "$RUNNER_TEMP/base-blobs.txt"
+          GIT_NO_LAZY_FETCH=1 git cat-file --batch-check='%(objectname) %(objecttype)' < "$RUNNER_TEMP/base-blobs.txt" | awk '$2 == "missing" { print $1 }' > "$RUNNER_TEMP/base-missing.txt"
+          echo "Exact baseline blobs: $(wc -l < "$RUNNER_TEMP/base-blobs.txt"); missing: $(wc -l < "$RUNNER_TEMP/base-missing.txt")"
+          if [[ -s "$RUNNER_TEMP/base-missing.txt" ]]; then
+            split -l 1000 "$RUNNER_TEMP/base-missing.txt" "$RUNNER_TEMP/base-blob-batch-"
+            for batch in "$RUNNER_TEMP"/base-blob-batch-*; do
+              git fetch --no-tags --no-write-fetch-head --recurse-submodules=no --stdin origin < "$batch"
+            done
+          fi
+          GIT_NO_LAZY_FETCH=1 git cat-file --batch-check='%(objectname) %(objecttype)' < "$RUNNER_TEMP/base-blobs.txt" | awk '$2 == "missing" { print $1 }' > "$RUNNER_TEMP/base-still-missing.txt"
+          test ! -s "$RUNNER_TEMP/base-still-missing.txt"
+          echo "Exact baseline tree blobs locally available without lazy fetch"
+          GIT_NO_LAZY_FETCH=1 git diff --no-ext-diff --no-textconv --find-renames --numstat "$BASE" --
       - name: Native gate sources
         run: cd "$RUNNER_TEMP/tc" && tauceti-tools script local_checks.py sources --base "$BASE"
       - name: Native gate axioms
