@@ -87,8 +87,8 @@ jobs:
           cd "$RUNNER_TEMP/tc"
           test -z "$(git status --porcelain)"
           if [[ "$PR" == 70691 ]]; then
-            git apply --check "$d/repair-70691-round4.patch"
-            git apply "$d/repair-70691-round4.patch"
+            git apply --check "$d/repair-70691-round6.patch"
+            git apply "$d/repair-70691-round6.patch"
             cp "$d/modules-files.txt" "$RUNNER_TEMP/modules-files.txt"
           else
             mkdir -p "$RUNNER_TEMP/overlay"
@@ -156,10 +156,13 @@ jobs:
       - name: Native gate style
         run: cd "$RUNNER_TEMP/tc" && tauceti-tools script local_checks.py style --base "$BASE"
       - name: Native gate dot notation
+        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
         run: cd "$RUNNER_TEMP/tc" && tauceti-tools script local_checks.py dot-notation --base "$BASE"
       - name: Native gate environment
+        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
         run: cd "$RUNNER_TEMP/tc" && tauceti-tools script local_checks.py environment --base "$BASE"
       - name: Native gate shim expiry
+        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
         run: cd "$RUNNER_TEMP/tc" && tauceti-tools script local_checks.py shim-expiry --base "$BASE"
       - name: Save available verification logs
         if: always()
