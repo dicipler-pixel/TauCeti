@@ -120,7 +120,7 @@ def connectionEnergyKerEquiv (c : G.Coloring Bool) :
     rw [← Submodule.map_comap_eq_of_surjective (negTrue R c).surjective (G.oppositeEnergyKer R A)]
     exact congrArg _ (by
       ext D
-      rw [Submodule.mem_comap, LinearEquiv.coe_coe, negTrue_mem_oppositeEnergyKer_iff])
+      rw [Submodule.mem_comap, LinearEquiv.coe_toLinearMap, negTrue_mem_oppositeEnergyKer_iff])
 
 /-- `connectionEnergyKerEquiv` negates a field on one colour class. -/
 @[simp]

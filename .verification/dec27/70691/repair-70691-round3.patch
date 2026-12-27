@@ -1,5 +1,5 @@
 diff --git a/TauCeti/Analysis/Matrix/Pauli.lean b/TauCeti/Analysis/Matrix/Pauli.lean
-index bb612d942..1ccd0131b 100644
+index bb612d9..1ccd013 100644
 --- a/TauCeti/Analysis/Matrix/Pauli.lean
 +++ b/TauCeti/Analysis/Matrix/Pauli.lean
 @@ -7,6 +7,7 @@ module
@@ -46,24 +46,17 @@ index bb612d942..1ccd0131b 100644
  
  end TauCeti
 diff --git a/TauCeti/Analysis/Normed/Module/Normalize.lean b/TauCeti/Analysis/Normed/Module/Normalize.lean
-index d5e8c607f..05f85e2ae 100644
+index d5e8c60..f8981f9 100644
 --- a/TauCeti/Analysis/Normed/Module/Normalize.lean
 +++ b/TauCeti/Analysis/Normed/Module/Normalize.lean
-@@ -6,6 +6,7 @@ Authors: The Tau Ceti contributors
- module
- 
- public import Mathlib.Analysis.Normed.Module.Normalize
-+public import Mathlib.Analysis.Complex.Basic
- 
- /-!
- # Radial projection to the unit sphere
-@@ -89,6 +90,20 @@ theorem _root_.NormedSpace.normalize_eq_div_norm {𝕜 : Type*} [NormedField 
+@@ -89,6 +89,21 @@ theorem _root_.NormedSpace.normalize_eq_div_norm {𝕜 : Type*} [NormedField 
      (x : 𝕜) : normalize x = x / algebraMap ℝ 𝕜 ‖x‖ := by
    rw [normalize, Algebra.smul_def, map_inv₀, div_eq_inv_mul]
  
 +/-- If `c q = w p` with `c > 0`, the unit vectors of `q` and `p` differ by the phase of `w`. -/
-+theorem _root_.NormedSpace.inv_norm_smul_eq_normalize_smul
-+    [NormedSpace ℂ E] [IsScalarTower ℝ ℂ E] [SMulCommClass ℝ ℂ E] {p q : E} {c : ℝ} {w : ℂ} (hc : 0 < c)
++theorem _root_.NormedSpace.inv_norm_smul_eq_normalize_smul {𝕜 : Type*}
++    [NormedField 𝕜] [NormedAlgebra ℝ 𝕜] [NormedSpace 𝕜 E]
++    [IsScalarTower ℝ 𝕜 E] [SMulCommClass ℝ 𝕜 E] {p q : E} {c : ℝ} {w : 𝕜} (hc : 0 < c)
 +    (h : c • q = w • p) : ‖q‖⁻¹ • q = NormedSpace.normalize w • ‖p‖⁻¹ • p := by
 +  have hn : c * ‖q‖ = ‖w‖ * ‖p‖ := by
 +    have h' := congrArg norm h
@@ -79,7 +72,7 @@ index d5e8c607f..05f85e2ae 100644
  /-- Normalization has norm zero at zero and norm one at every nonzero vector. -/
  @[simp]
 diff --git a/TauCeti/Geometry/Manifold/ContMDiff/MFDeriv.lean b/TauCeti/Geometry/Manifold/ContMDiff/MFDeriv.lean
-index de1bfeb58..11ff034b1 100644
+index de1bfeb..11ff034 100644
 --- a/TauCeti/Geometry/Manifold/ContMDiff/MFDeriv.lean
 +++ b/TauCeti/Geometry/Manifold/ContMDiff/MFDeriv.lean
 @@ -351,16 +351,17 @@ section VectorValued
@@ -125,7 +118,7 @@ index de1bfeb58..11ff034b1 100644
  
  end VectorValued
 diff --git a/TauCeti/Geometry/Manifold/Instances/Sphere/PauliLine/Basic.lean b/TauCeti/Geometry/Manifold/Instances/Sphere/PauliLine/Basic.lean
-index c90a2fbec..f6146e33f 100644
+index c90a2fb..f6146e3 100644
 --- a/TauCeti/Geometry/Manifold/Instances/Sphere/PauliLine/Basic.lean
 +++ b/TauCeti/Geometry/Manifold/Instances/Sphere/PauliLine/Basic.lean
 @@ -203,8 +203,8 @@ theorem pauliProjection_coe {ε : ℤˣ} {x : S²} (a : PauliLine ε x) :
@@ -209,7 +202,7 @@ index c90a2fbec..f6146e33f 100644
        rw [inner_real_eq_re_inner ℂ, inner_real_eq_re_inner ℂ, inner_pauliProjection]
  
 diff --git a/TauCeti/Geometry/Manifold/Instances/Sphere/PauliLine/Curvature.lean b/TauCeti/Geometry/Manifold/Instances/Sphere/PauliLine/Curvature.lean
-index 8f15ec3b6..74a112b0e 100644
+index 8f15ec3..74a112b 100644
 --- a/TauCeti/Geometry/Manifold/Instances/Sphere/PauliLine/Curvature.lean
 +++ b/TauCeti/Geometry/Manifold/Instances/Sphere/PauliLine/Curvature.lean
 @@ -23,6 +23,7 @@ The connection `P_ε ∘ d` on the Pauli eigenline `L_ε` over `S²` has curvatu
@@ -288,7 +281,7 @@ index 8f15ec3b6..74a112b0e 100644
  theorem pauliCurvatureForm_one_add_neg_one :
      pauliCurvatureForm 1 + pauliCurvatureForm (-1) = 0 := by
 diff --git a/TauCeti/Geometry/Manifold/Instances/Sphere/PauliLine/HopfForm.lean b/TauCeti/Geometry/Manifold/Instances/Sphere/PauliLine/HopfForm.lean
-index 674e20940..d1b95fa8c 100644
+index 674e209..d1b95fa 100644
 --- a/TauCeti/Geometry/Manifold/Instances/Sphere/PauliLine/HopfForm.lean
 +++ b/TauCeti/Geometry/Manifold/Instances/Sphere/PauliLine/HopfForm.lean
 @@ -18,15 +18,13 @@ The Hopf connection on `S³` is the one-form `A = 2 λ|S³`, `A_z(v) = Im ⟪z,
@@ -347,7 +340,7 @@ index 674e20940..d1b95fa8c 100644
 -
  end TauCeti
 diff --git a/TauCeti/Geometry/Manifold/Instances/Sphere/PauliLine/Section.lean b/TauCeti/Geometry/Manifold/Instances/Sphere/PauliLine/Section.lean
-index 047e423d2..e7276dc14 100644
+index 047e423..e7276dc 100644
 --- a/TauCeti/Geometry/Manifold/Instances/Sphere/PauliLine/Section.lean
 +++ b/TauCeti/Geometry/Manifold/Instances/Sphere/PauliLine/Section.lean
 @@ -9,7 +9,9 @@ public import TauCeti.Geometry.Manifold.Instances.Sphere.PauliLine.Basic
@@ -519,7 +512,7 @@ index 047e423d2..e7276dc14 100644
      rw [inner_self_eq_norm_sq_to_K, Submodule.norm_coe, norm_pauliSection h₀]
      simp
 diff --git a/TauCeti/Geometry/Manifold/VectorBundle/CovariantDerivative/Curvature/HermitianLine.lean b/TauCeti/Geometry/Manifold/VectorBundle/CovariantDerivative/Curvature/HermitianLine.lean
-index 97872cee3..30bbbe9bd 100644
+index 97872ce..30bbbe9 100644
 --- a/TauCeti/Geometry/Manifold/VectorBundle/CovariantDerivative/Curvature/HermitianLine.lean
 +++ b/TauCeti/Geometry/Manifold/VectorBundle/CovariantDerivative/Curvature/HermitianLine.lean
 @@ -142,6 +142,19 @@ theorem inner_sq_add_inner_apply_sq_eq_norm_sq (hL : cov.IsHermitianLine J) {x :
@@ -543,7 +536,7 @@ index 97872cee3..30bbbe9bd 100644
  Hermitian line, differentiable at `x`, with `e` of length one near `x` and `u` of length one at
  `x`. Write `u = z₀ e + z₁ J e` with `z₀ = ⟪e, u⟫` and `z₁ = ⟪J e, u⟫`. Then the phase forms differ
 diff --git a/TauCeti/Geometry/Manifold/VectorBundle/CovariantDerivative/IdempotentRange.lean b/TauCeti/Geometry/Manifold/VectorBundle/CovariantDerivative/IdempotentRange.lean
-index 72b874655..ea5dc7509 100644
+index 72b8746..ea5dc75 100644
 --- a/TauCeti/Geometry/Manifold/VectorBundle/CovariantDerivative/IdempotentRange.lean
 +++ b/TauCeti/Geometry/Manifold/VectorBundle/CovariantDerivative/IdempotentRange.lean
 @@ -8,32 +8,14 @@ module
@@ -903,7 +896,7 @@ index 72b874655..ea5dc7509 100644
    rw [rangeConnection_eq_summand]
    refine CovariantDerivative.isMetricCompatible_trivial.summand _ _ fun x a b ↦ ?_
 diff --git a/TauCeti/Geometry/Manifold/VectorBundle/CovariantDerivative/Trivial.lean b/TauCeti/Geometry/Manifold/VectorBundle/CovariantDerivative/Trivial.lean
-index 2404e7546..fecfae06a 100644
+index 2404e75..fecfae0 100644
 --- a/TauCeti/Geometry/Manifold/VectorBundle/CovariantDerivative/Trivial.lean
 +++ b/TauCeti/Geometry/Manifold/VectorBundle/CovariantDerivative/Trivial.lean
 @@ -94,24 +94,25 @@ end CovariantDerivative
@@ -939,14 +932,15 @@ index 2404e7546..fecfae06a 100644
    contMDiff := contMDiffCovariantDerivativeOn_trivial isOpen_univ
  
 diff --git a/TauCeti/Geometry/Manifold/VectorBundle/IdempotentRange.lean b/TauCeti/Geometry/Manifold/VectorBundle/IdempotentRange.lean
-index d94e0fc26..00ede083a 100644
+index d94e0fc..f6da958 100644
 --- a/TauCeti/Geometry/Manifold/VectorBundle/IdempotentRange.lean
 +++ b/TauCeti/Geometry/Manifold/VectorBundle/IdempotentRange.lean
-@@ -10,6 +10,11 @@ public import TauCeti.Topology.VectorBundle.RestrictScalars
+@@ -10,6 +10,12 @@ public import TauCeti.Topology.VectorBundle.RestrictScalars
  public import TauCeti.Geometry.Manifold.VectorBundle.Prod
  public import Mathlib.Geometry.Manifold.Diffeomorph
  public import TauCeti.Geometry.Manifold.ContMDiff.IdempotentRange
 +public import Mathlib.Geometry.Manifold.VectorBundle.Riemannian
++public import Mathlib.Analysis.InnerProductSpace.Subspace
 +import TauCeti.Geometry.Manifold.VectorBundle.Hom.Basic
 +import TauCeti.Geometry.Manifold.VectorBundle.Trivial
 +import TauCeti.Geometry.Manifold.VectorBundle.Bilinear.Section
@@ -954,7 +948,7 @@ index d94e0fc26..00ede083a 100644
  
  /-!
  # Smooth range bundles of idempotent families
-@@ -20,13 +25,15 @@ Ground-field differentiation is compatible with extension-linear projections, in
+@@ -20,13 +26,15 @@ Ground-field differentiation is compatible with extension-linear projections, in
  bases and complex fibres. A common range model is supplied explicitly. The complementary range
  bundles sum smoothly to the fixed trivial ambient bundle, with inverse the two projections.
  
@@ -971,7 +965,7 @@ index d94e0fc26..00ede083a 100644
  
  namespace TauCeti
  
-@@ -337,4 +344,175 @@ theorem rangeProdRangeOneSubDiffeomorph_symm_apply
+@@ -337,4 +345,175 @@ theorem rangeProdRangeOneSubDiffeomorph_symm_apply
        ⟨q.1, ((p q.1).rangeRestrict q.2, (1 - p q.1).rangeRestrict q.2)⟩ :=
    rangeProdRangeOneSubHomeomorph_symm_apply F' F'' hp.continuous hidem q
  

@@ -107,13 +107,14 @@ theorem isConnectionForm_hopfConnectionForm :
       smul_eq_mul, mfderiv_hopfTotalSpaceDiffeomorph_rightFundamentalVectorField,
       SymplecticForm.sphereContactForm_apply_of_mvfderiv_eq_smul
         imInnerSymplecticForm_apply (mvfderiv_coe_fundamentalVectorField_sphere ξ _)]
-    calc
-      _ = ι₁ (imCircleLieAlgebra ξ) := by
-        rw [imCircleLieAlgebra_apply]
-        congr 1 <;> ring
-      _ = ξ := by
-        rw [imCircleLieAlgebra_apply_eq_circleGroupLieAlgebraEquiv]
-        exact circleGroupLieAlgebraEquiv.symm_apply_apply ξ
+    have hx : (2 : ℝ) *
+        ((mvfderiv (𝓡 1) (fun u : Circle ↦ (u : ℂ)) 1 ξ).im / 2) =
+          circleGroupLieAlgebraEquiv ξ := by
+      rw [← imCircleLieAlgebra_apply_eq_circleGroupLieAlgebraEquiv, imCircleLieAlgebra_apply] <;>
+        ring
+    -- The form coefficient and Lie algebra use definitionally equal model spaces. Compose the
+    -- equalities as proof terms rather than asking calc to synthesize Trans between those types.
+    exact (congrArg ι₁ hx).trans (circleGroupLieAlgebraEquiv.symm_apply_apply ξ)
   · have hfun : (hopfTotalSpaceDiffeomorph n ∞ ∘ fun q : Hopf ↦ op u • q) =
         (fun z : Sph ↦ u • z) ∘ hopfTotalSpaceDiffeomorph n ∞ :=
       funext fun q ↦ hopfTotalSpaceDiffeomorph_op_smul u q
@@ -128,7 +129,10 @@ theorem isConnectionForm_hopfConnectionForm :
       (fun A : SmoothForm ((ℙI).prod (𝓡 1)) Hopf (EuclideanSpace ℝ (Fin 1)) 1 ↦ A.val p ![v])
       hpull
     rw [SmoothForm.mpullback_apply_one] at h
-    rw [Lie.adjointContinuousLinearMap_eq_id, ContinuousLinearMap.id_apply]
-    exact h
+    rw [Lie.adjointContinuousLinearMap_eq_id]
+    -- The target carries a Lie-algebra coefficient, definitionally the trivial fibre. The
+    -- identity evaluation lemma is applied as a term since rewriting sees distinct wrappers.
+    exact h.trans (ContinuousLinearMap.id_apply (R₁ := ℝ)
+      (M₁ := GroupLieAlgebra (𝓡 1) Circle) ((hopfConnectionForm n).val p ![v])).symm
 
 end TauCeti.ComplexProjectiveSpace
