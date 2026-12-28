@@ -49,3 +49,8 @@ Run 52241344301 failed only PiL2 longFile lint: the reported 1500 lines computes
 ## Pauli review verification, fourth repair
 
 Run 52249789134 cleared both prior lints and compiled the moved norm and sphere-helper modules. The actual remaining build diagnostics were the complementary projection signed-scalar rewrite and a downstream Coadjoint module which could not see the relocated geometry helper. V4 uses an explicitly typed sign reversal and imports the defining Riemannian sphere module directly downstream; no theorem statement changes in these corrections. The named probe adds two explicit moved-helper imports, keeping all prior checks. Ten candidate file overlays were independently applied and exact byte-matched. Eight V3 source blocks and the existing 16-module list remain unchanged, with all native gates and pins intact. This candidate is not claimed to have passed native verification.
+
+
+## Pauli review verification, fifth repair
+
+Run 52258917620 cleared the previous Basic and Coadjoint errors. Section smooth-transition proof reported invalid field notation on `contDiff_inner` (unfolded to Exists). V5 uses the explicitly named Mathlib `contDiffAt_inner` at the correct pair point, then `ContDiffAt.contMDiffAt`. The other nine candidate source overlays, existing named probe, 16-module list, exact pins and all seven native gates remain unchanged. Ten original and ten resulting source hashes independently matched after applying the patch. No claim of native verification until CI completes.
