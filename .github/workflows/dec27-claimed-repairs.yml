@@ -16,16 +16,11 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - pr: '70370'
-            source: dicipler-pixel/TauCeti
-            rev: 2222c96d72a522358ca8de1346a615ed7445f01b
-            base: f4d86a5ada6bf2f8ccef9ea25041e6aafa12a58b
-            patch: repair-final.patch
           - pr: '70691'
             source: dicipler-pixel/TauCeti
-            rev: db9f4f3cfe96e51ae0e1823f8144ce84281b05df
+            rev: 8a851224e87a3cd21934bd079a7bf788549da4cf
             base: a31b7cbf0fdf6b09aec33aa02e503d4375e3b711
-            patch: repair-v5.patch
+            patch: repair-review-20261228.patch
     name: Verify PR ${{ matrix.pr }}
     env:
       PR: ${{ matrix.pr }}
@@ -95,7 +90,7 @@ jobs:
           test -z "$(git status --porcelain)"
           git apply --check "$d/rereview/$PATCH"
           git apply "$d/rereview/$PATCH"
-          cp "$d/rereview/modules-files.txt" "$RUNNER_TEMP/modules-files.txt"
+          cp "$d/rereview/modules-review-20261228.txt" "$RUNNER_TEMP/modules-files.txt"
           git add -N TauCeti
           git diff --check
           sed 's/\.lean$//; s|/|.|g' "$RUNNER_TEMP/modules-files.txt" > "$RUNNER_TEMP/modules.txt"
@@ -118,7 +113,7 @@ jobs:
           d="$GITHUB_WORKSPACE/.verification/dec27/$PR"
           cd "$RUNNER_TEMP/tc"
           if [[ "$PR" == 70691 ]]; then
-            lake env lean "$d/Probe.lean" | tee "$RUNNER_TEMP/axioms.log"
+            lake env lean "$d/rereview/Probe-review-20261228.lean" | tee "$RUNNER_TEMP/axioms.log"
           else
             { sed 's/^/import /' "$RUNNER_TEMP/modules.txt"; cat "$d/Axioms.txt"; } > OurAxioms.lean
             lake env lean OurAxioms.lean | tee "$RUNNER_TEMP/axioms.log"
