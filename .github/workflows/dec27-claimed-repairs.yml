@@ -18,9 +18,9 @@ jobs:
         include:
           - pr: '70691'
             source: dicipler-pixel/TauCeti
-            rev: ba3247269bf96707c6e5dd2ea5c8e629a06792db
+            rev: a6ab7462a3f3727c7977911193e1205ef010b172
             base: a31b7cbf0fdf6b09aec33aa02e503d4375e3b711
-            patch: repair-review-20261228-v14.patch
+            patch: repair-review-20261228-v15.patch
     name: Verify PR ${{ matrix.pr }}
     env:
       PR: ${{ matrix.pr }}
@@ -113,7 +113,7 @@ jobs:
           d="$GITHUB_WORKSPACE/.verification/dec27/$PR"
           cd "$RUNNER_TEMP/tc"
           if [[ "$PR" == 70691 ]]; then
-            lake env lean "$d/rereview/Probe-review-20261228-v13.lean" | tee "$RUNNER_TEMP/axioms.log"
+            lake env lean "$d/rereview/Probe-review-20261228-v15.lean" | tee "$RUNNER_TEMP/axioms.log"
           else
             { sed 's/^/import /' "$RUNNER_TEMP/modules.txt"; cat "$d/Axioms.txt"; } > OurAxioms.lean
             lake env lean OurAxioms.lean | tee "$RUNNER_TEMP/axioms.log"
