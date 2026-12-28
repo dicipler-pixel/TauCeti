@@ -44,3 +44,8 @@ Run 52233940317 built the pinned candidate until two linter errors: PiL2 line li
 ## Pauli review verification, third repair
 
 Run 52241344301 failed only PiL2 longFile lint: the reported 1500 lines computes a 1700 candidate bound in the pinned linter, which rejects the current 1500. V3 removes exactly two further blank lines at namespace boundaries to bring the reported length below 1500. No linter is disabled or relaxed. All eight other sources, module list, named probe, source and base pins, and seven native gates unchanged. The exact nine-file candidate applied cleanly and all resulting source bytes matched. No claim of native pass before this isolated run completes.
+
+
+## Pauli review verification, fourth repair
+
+Run 52249789134 cleared both prior lints and compiled the moved norm and sphere-helper modules. The actual remaining build diagnostics were the complementary projection signed-scalar rewrite and a downstream Coadjoint module which could not see the relocated geometry helper. V4 uses an explicitly typed sign reversal and imports the defining Riemannian sphere module directly downstream; no theorem statement changes in these corrections. The named probe adds two explicit moved-helper imports, keeping all prior checks. Ten candidate file overlays were independently applied and exact byte-matched. Eight V3 source blocks and the existing 16-module list remain unchanged, with all native gates and pins intact. This candidate is not claimed to have passed native verification.
