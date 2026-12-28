@@ -39,3 +39,8 @@ Mathematical direction: Jeromie Beasley. Lean development and review repairs ass
 ## Pauli review verification, second repair
 
 Run 52233940317 built the pinned candidate until two linter errors: PiL2 line limit and unused section variables in `rangeInnerProductSpace_inner`. V2 removes six blank lines in PiL2, and omits only the two unused section variables as Lean recommended. The other seven patched files, module list, named probe, base and all native gates are unchanged. This is a candidate only, not a successful verification.
+
+
+## Pauli review verification, third repair
+
+Run 52241344301 failed only PiL2 longFile lint: the reported 1500 lines computes a 1700 candidate bound in the pinned linter, which rejects the current 1500. V3 removes exactly two further blank lines at namespace boundaries to bring the reported length below 1500. No linter is disabled or relaxed. All eight other sources, module list, named probe, source and base pins, and seven native gates unchanged. The exact nine-file candidate applied cleanly and all resulting source bytes matched. No claim of native pass before this isolated run completes.
