@@ -34,3 +34,8 @@ Mathematical direction: Jeromie Beasley. Lean development and review repairs ass
 
 
 - Run [52212101211](https://github.com/dicipler-pixel/TauCeti/actions/runs/52212101211): both exact Hopf and Pauli repairs passed selected builds, named probes and all seven native gates, and were pushed to their existing PR heads. #70360 landed batch 1886 on 2026-12-28; #70370 is approved and staged. Do not rebuild those lanes. Current #70691 review concerns further reuse, API design, generality, placement and proof quality on head `8a851224e87a3cd21934bd079a7bf788549da4cf`. This run verifies only the revised Pauli candidate against that exact head and the unchanged PR base `a31b7cbf0fdf6b09aec33aa02e503d4375e3b711`. The nine-source delta cleanly applies and matches the candidate source checksums; 16 affected modules and the updated probes include the generalized Hopf-curvature, smooth transition and metric-compatibility API. All previous patches, probes and manifests remain. Lean build and all seven native gates are required; no preemptive pass or public PR update.
+
+
+## Pauli review verification, second repair
+
+Run 52233940317 built the pinned candidate until two linter errors: PiL2 line limit and unused section variables in `rangeInnerProductSpace_inner`. V2 removes six blank lines in PiL2, and omits only the two unused section variables as Lean recommended. The other seven patched files, module list, named probe, base and all native gates are unchanged. This is a candidate only, not a successful verification.
